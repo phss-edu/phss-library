@@ -289,6 +289,9 @@ td:not(.td-wrap) { white-space: nowrap; }
 .reg__dow { display: block; font-weight: 500; color: var(--muted); font-size: 10px; }
 .reg .reg__name { text-align: left; position: sticky; left: 0; background: var(--surface); z-index: 2; min-width: 150px; padding-left: 10px; }
 .reg th.reg__name { background: var(--thead); z-index: 3; }
+.reg .reg__sno { position: sticky; left: 0; z-index: 2; width: 42px; min-width: 42px; max-width: 42px; background: var(--surface); color: var(--muted); font-weight: 600; }
+.reg th.reg__sno { background: var(--thead); z-index: 3; }
+.reg .reg__name { left: 42px; }
 .reg .reg__name .muted { display: block; font-size: 11px; }
 .reg td.st-p, .reg td.st-a, .reg td.st-l, .reg td.st-h, .reg td.st-od, .reg td.st-lv { color: var(--st); background: var(--st-soft); font-weight: 700; }
 .reg .sun { background: repeating-linear-gradient(135deg, var(--track) 0 4px, var(--thead) 4px 8px); }
@@ -394,7 +397,7 @@ dialog.modal::backdrop { background: rgba(10, 14, 24, 0.55); }
   .table-wrap { overflow: visible; border: 0; border-radius: 0; background: none; }
   .reg { font-size: 9px; }
   .reg th, .reg td { padding: 3px 2px; border: 1px solid #999; color: #000; background: none; }
-  .reg .reg__name { position: static; min-width: 0; background: none; }
+  .reg .reg__name, .reg .reg__sno { position: static; min-width: 0; width: auto; background: none; }
   .reg td.st-p, .reg td.st-a, .reg td.st-l, .reg td.st-h, .reg td.st-od, .reg td.st-lv { background: none; color: #000; }
   .reg .sun { background: #eee; }
   .sign { display: flex; justify-content: space-between; margin-top: 40px; padding: 0 30px; font-weight: 600; }
