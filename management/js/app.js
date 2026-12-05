@@ -19,6 +19,8 @@
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var EMP_TYPES = ['Regular', 'Office', 'Management'];
+  var TYPE_BADGE = { Regular: 'b-muted', Office: 'b-info', Management: 'b-warn' };
   var DESIGNATIONS = ['Headmaster', 'Assistant Headmaster', 'PG Assistant', 'BT Assistant', 'Secondary Grade Teacher', 'Physical Education Teacher', 'Physical Director', 'Computer Instructor', 'Art Teacher', 'Music Teacher', 'Vocational Instructor', 'Librarian', 'Lab Assistant', 'Junior Assistant', 'Record Clerk', 'Office Assistant', 'Watchman', 'Sweeper'];
 
   var THEMES = [
@@ -40,7 +42,7 @@
     var t = todayISO();
     return {
       page: 'dash', q: '',
-      emp: { show: 'working' },
+      emp: { show: 'working', type: '' },
       att: { tab: 'day', date: t, month: t.slice(0, 7) },
       leave: { tab: 'records', emp: '', year: null },
       nol: { status: 'all', emp: '', week: sundayOf(t) },
@@ -474,7 +476,8 @@
     return db.employees.filter(function (e) {
       if (ui.emp.show === 'working' && e.left) return false;
       if (ui.emp.show === 'left' && !e.left) return false;
-      return !q || [sno(e), e.staffId, e.name, e.designation, e.subject, e.phone].join(' ').toLowerCase().indexOf(q) >= 0;
+      if (ui.emp.type && e.type !== ui.emp.type) return false;
+      return !q || [sno(e), e.staffId, e.name, e.type, e.designation, e.subject, e.phone].join(' ').toLowerCase().indexOf(q) >= 0;
     }).sort(byStaffId);
   }
   function viewEmployees() {
@@ -482,21 +485,23 @@
     var tools = '<div class="filters">' +
       '<label class="search"><span class="sr-only">Search employees</span><input id="emp-q" type="search" data-f="q" value="' + esc(ui.q) + '" placeholder="Search name, ID, subject, phone"></label>' +
       '<select data-f="emp.show" aria-label="Show"><option value="working"' + (ui.emp.show === 'working' ? ' selected' : '') + '>Working</option><option value="left"' + (ui.emp.show === 'left' ? ' selected' : '') + '>Left the school</option><option value="all"' + (ui.emp.show === 'all' ? ' selected' : '') + '>Everyone</option></select>' +
+      '<select data-f="emp.type" aria-label="Type"><option value="">All types</option>' + EMP_TYPES.map(function (t) { return '<option' + (ui.emp.type === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select>' +
       '</div>';
     var rows = list.map(function (e) {
-      return '<tr><td class="num">' + (sno(e) || '<span class="muted">—</span>') + '</td><td class="num">' + esc(e.staffId) + '</td><td><b>' + esc(e.name) + '</b>' + (e.left ? ' <span class="badge b-muted">Left</span>' : '') + '</td><td>' + esc(e.designation) + '</td><td>' + esc(e.subject) + '</td><td>' + esc(e.gender) + '</td><td class="num">' + esc(e.phone) + '</td><td class="num">' + fmt(e.dob) + '</td><td class="num">' + fmt(e.joined) + '</td>' +
+      return '<tr><td class="num">' + (sno(e) || '<span class="muted">—</span>') + '</td><td class="num">' + esc(e.staffId) + '</td><td><b>' + esc(e.name) + '</b>' + (e.left ? ' <span class="badge b-muted">Left</span>' : '') + '</td><td>' + esc(e.designation) + '</td><td><span class="badge ' + (TYPE_BADGE[e.type] || 'b-muted') + '">' + esc(e.type || 'Regular') + '</span></td><td>' + esc(e.subject) + '</td><td>' + esc(e.gender) + '</td><td class="num">' + esc(e.phone) + '</td><td class="num">' + fmt(e.dob) + '</td><td class="num">' + fmt(e.joined) + '</td>' +
         '<td class="actions"><button type="button" class="iconbtn" data-act="emp-edit" data-arg="' + e.id + '" aria-label="Edit ' + esc(e.name) + '" title="Edit">' + ICON.edit + '</button></td></tr>';
     }).join('');
     return '<div class="bar">' + tools + '<div class="bar__r">' + xlsxBtn('employees') + '<button type="button" class="btn btn--sm btn--primary" data-act="emp-add">' + ICON.plus + '<span>Add employee</span></button></div></div>' +
       '<p class="muted small">' + plural(list.length, 'employee') + '</p>' +
-      (list.length ? '<div class="table-wrap"><table><thead><tr><th title="Attendance serial number">S.No.</th><th>ID</th><th>Name</th><th>Designation</th><th>Subject</th><th>Gender</th><th>Phone</th><th>Date of birth</th><th>Joined</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+      (list.length ? '<div class="table-wrap"><table><thead><tr><th title="Attendance serial number">S.No.</th><th>ID</th><th>Name</th><th>Designation</th><th>Type</th><th>Subject</th><th>Gender</th><th>Phone</th><th>Date of birth</th><th>Joined</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
         : empty(db.employees.length ? 'No employees match.' : 'No employees yet. Click <strong>Add employee</strong>.'));
   }
   function empForm(e) {
-    e = e || { nol: true };
+    e = e || { nol: true, type: 'Regular' };
     return '<div class="grid2f">' +
       '<label class="field">Employee ID<input name="staffId" value="' + esc(e.staffId) + '" required placeholder="e.g. T014"></label>' +
       '<label class="field">Name<input name="name" value="' + esc(e.name) + '" required placeholder="e.g. R. Priya"></label>' +
+      '<label class="field">Type<select name="type" required>' + EMP_TYPES.map(function (t) { return '<option' + ((e.type || 'Regular') === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></label>' +
       '<label class="field">Designation<input name="designation" list="dl-desig" value="' + esc(e.designation) + '" placeholder="e.g. BT Assistant"></label>' +
       '<label class="field">Subject<input name="subject" value="' + esc(e.subject) + '" placeholder="e.g. Mathematics"></label>' +
       '<label class="field">Gender<select name="gender"><option value=""></option>' + ['Female', 'Male', 'Other'].map(function (g) { return '<option' + (e.gender === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></label>' +
@@ -505,8 +510,8 @@
       '<label class="field">Attendance serial no.<input name="serial" type="number" min="1" step="1" inputmode="numeric" value="' + esc(sno(e)) + '" placeholder="e.g. ' + nextSerial(e.id) + '"></label>' +
       '<label class="field">Joining date<input name="joined" type="date" value="' + esc(e.joined) + '"></label>' +
       '<label class="field">Status<select name="left"><option value=""' + (!e.left ? ' selected' : '') + '>Working</option><option value="1"' + (e.left ? ' selected' : '') + '>Left the school</option></select></label>' +
+      '<label class="check" style="align-self:end;min-height:46px"><input type="checkbox" name="nol"' + (e.nol ? ' checked' : '') + '> Submits Notes of Lesson</label>' +
       '</div>' +
-      '<label class="check"><input type="checkbox" name="nol"' + (e.nol ? ' checked' : '') + '> Submits Notes of Lesson</label>' +
       '<datalist id="dl-desig">' + DESIGNATIONS.map(function (d) { return '<option value="' + d + '">'; }).join('') + '</datalist>';
   }
   function nextSerial(exceptId) {
@@ -520,6 +525,7 @@
     if (d.dob && d.joined && d.dob >= d.joined) return 'The date of birth must be before the joining date.';
     var v = {
       staffId: (d.staffId || '').trim(), name: (d.name || '').trim(), designation: (d.designation || '').trim(), subject: (d.subject || '').trim(),
+      type: EMP_TYPES.indexOf(d.type) >= 0 ? d.type : 'Regular',
       gender: d.gender || '', phone: (d.phone || '').trim(), dob: d.dob || '', serial: serial ? parseInt(serial, 10) : null,
       joined: d.joined || '', left: !!d.left, nol: !!d.nol
     };
@@ -843,8 +849,8 @@
   function statusName(id) { return STATUS_BY[id] ? STATUS_BY[id].name : ''; }
   var XL = {
     employees: function () {
-      return ['Employees', [['S.No.', 'Employee ID', 'Name', 'Designation', 'Subject', 'Gender', 'Phone', 'Date of birth', 'Joining date', 'Status', 'Notes of Lesson']].concat(empList().map(function (e) {
-        return [e.serial > 0 ? e.serial : '', e.staffId, e.name, e.designation, e.subject, e.gender, e.phone, e.dob || '', e.joined, e.left ? 'Left' : 'Working', e.nol ? 'Yes' : 'No'];
+      return ['Employees', [['S.No.', 'Employee ID', 'Name', 'Designation', 'Type', 'Subject', 'Gender', 'Phone', 'Date of birth', 'Joining date', 'Status', 'Notes of Lesson']].concat(empList().map(function (e) {
+        return [e.serial > 0 ? e.serial : '', e.staffId, e.name, e.designation, e.type || 'Regular', e.subject, e.gender, e.phone, e.dob || '', e.joined, e.left ? 'Left' : 'Working', e.nol ? 'Yes' : 'No'];
       }))];
     },
     'att-day': function () {
@@ -987,6 +993,7 @@
     ['employees', 'leaves', 'nol', 'remarks'].forEach(function (k) { if (!Array.isArray(d[k])) d[k] = []; });
     if (!d.attendance || typeof d.attendance !== 'object') d.attendance = {};
     if (!d.school) d.school = b.school;
+    d.employees.forEach(function (e) { if (EMP_TYPES.indexOf(e.type) < 0) e.type = 'Regular'; });   // before this field existed
     d.nol.forEach(function (n) { if (n.week && dow(n.week) !== 0) n.week = sundayOf(n.week); });   // older entries counted weeks from Monday
     return d;
   }

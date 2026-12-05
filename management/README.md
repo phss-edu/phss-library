@@ -6,7 +6,8 @@ and the library does not link to it.
 
 ## What it does
 
-- **Employees**: ID, name, designation, subject, gender, phone, joining date, and whether they submit Notes of Lesson.
+- **Employees**: ID, name, type (Regular, Office or Management), designation, subject, gender, phone, date of birth,
+  attendance serial number, joining date, and whether they submit Notes of Lesson. Filter the list by type.
   Staff who leave are marked *Left the school*, so their records are kept.
 - **Attendance**: Present, Absent, Late, Half day or On duty in one click (click again to clear), or *Mark the rest Present*.
   The **monthly register** shows every day, fills in leave from the leave records, totals each column, and prints on
