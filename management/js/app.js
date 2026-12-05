@@ -45,7 +45,7 @@
       emp: { show: 'working', type: '' },
       att: { tab: 'day', date: t, month: t.slice(0, 7) },
       leave: { tab: 'records', emp: '', year: null },
-      nol: { status: 'all', emp: '', week: sundayOf(t) },
+      nol: { status: 'all', emp: '', month: t.slice(0, 7) },
       rem: { emp: '' }
     };
   }
@@ -59,8 +59,6 @@
   function addDays(s, n) { var d = toDate(s); d.setDate(d.getDate() + n); return iso(d); }
   function dow(s) { return toDate(s).getDay(); }
   function diffDays(a, b) { return Math.round((toDate(b) - toDate(a)) / 864e5); }
-  // Notes of Lesson weeks run Sunday to Saturday: this is the Sunday that starts the week a date falls in.
-  function sundayOf(s) { return addDays(s, -dow(s)); }
   function fmt(s) { if (!s) return ''; var d = toDate(s); return d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear(); }
   function fmtShort(s) { if (!s) return ''; var d = toDate(s); return d.getDate() + ' ' + MON[d.getMonth()]; }
   function monthLabel(ym) { return MONTHS[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4); }
@@ -95,7 +93,7 @@
           { id: 'ML', name: 'Medical Leave', limit: 0 },
           { id: 'EL', name: 'Earned Leave', limit: 0 }
         ],
-        yearStart: 1, skipSundays: true, nolDueDay: 1
+        yearStart: 1, skipSundays: true, nolDueDays: [7, 14, 21, 28]
       },
       employees: [], attendance: {}, leaves: [], nol: [], remarks: [],
       meta: { lastBackup: null, created: new Date().toISOString() }
@@ -161,12 +159,25 @@
     return flags;
   }
 
-  /* ---------- Notes of Lesson rules ---------- */
-  function nolStatus(n, today) {
-    if (n.submitted) return n.submitted <= n.due ? 'ontime' : 'late';
-    return (today || todayISO()) > n.due ? 'overdue' : 'pending';
+  /* ---------- Notes of Lesson rules ----------
+     Teachers submit four times a month. A record is one teacher for one month, holding the four dates submitted;
+     the four due days come from Settings (a day of the month for each, 7, 14, 21 and 28 to begin with). */
+  function ord(n) { var x = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (x[(v - 20) % 10] || x[v] || x[0]); }
+  function nolDueOf(month, i) {
+    var day = Math.min(Math.max(1, parseInt(S().nolDueDays[i], 10) || 1), daysInMonth(month));
+    return month + '-' + p2(day);
   }
-  function nolDue(week) { return addDays(week, Number(S().nolDueDay) || 0); }
+  function nolSlot(rec, i, today) {
+    var due = nolDueOf(rec.month, i), sub = rec.subs[i] || '', t = today || todayISO(), status;
+    if (sub) status = sub <= due ? 'ontime' : 'late'; else status = t > due ? 'overdue' : 'pending';
+    return { i: i, due: due, submitted: sub, status: status, days: sub ? diffDays(due, sub) : diffDays(due, t) };
+  }
+  function nolSlots(rec, today) { return [0, 1, 2, 3].map(function (i) { return nolSlot(rec, i, today); }); }
+  function nolNote(sl) {
+    return sl.status === 'ontime' ? 'On time' : sl.status === 'late' ? 'Late · ' + plural(sl.days, 'day') : sl.status === 'overdue' ? 'Overdue · ' + plural(sl.days, 'day') : 'Due ' + fmtShort(sl.due);
+  }
+  function nolDone(rec) { return rec.subs.filter(Boolean).length; }
+  function nolRecFor(empId, month) { return db.nol.find(function (n) { return n.emp === empId && n.month === month; }) || null; }
 
   /* ---------- backup reminder ---------- */
   function backupAge() {
@@ -235,6 +246,8 @@
     }).catch(function () {});
   }, 45000);
   window.addEventListener('beforeunload', function (ev) { if (dirty || saving) { ev.preventDefault(); ev.returnValue = ''; } });
+
+  function commitQuiet() { dirty = true; setSync('saving'); clearTimeout(saveTimer); saveTimer = setTimeout(flush, 600); }
 
   /* ---------- auto-lock ---------- */
   var lastActive = Date.now();
@@ -436,7 +449,13 @@
     var onLeave = leavesOn(t).filter(function (l) { return empById(l.emp); });
     var soon = addDays(t, 30);
     var upcoming = db.leaves.filter(function (l) { return l.from > t && l.from <= soon && empById(l.emp); }).sort(function (a, b) { return a.from < b.from ? -1 : 1; });
-    var overdue = db.nol.filter(function (n) { return nolStatus(n, t) === 'overdue' && empById(n.emp); }).sort(function (a, b) { return a.due < b.due ? -1 : 1; });
+    var overdue = [];
+    db.nol.forEach(function (n) {
+      if (!empById(n.emp)) return;
+      var miss = nolSlots(n, t).filter(function (x) { return x.status === 'overdue'; });
+      if (miss.length) overdue.push({ emp: n.emp, month: n.month, count: miss.length, oldest: miss[0].due, days: miss[0].days });
+    });
+    overdue.sort(function (a, b) { return a.oldest < b.oldest ? -1 : a.oldest > b.oldest ? 1 : 0; });
     var y = leaveYearOf(t), over = [];
     staff.forEach(function (e) {
       S().leaveTypes.forEach(function (ty) {
@@ -473,7 +492,7 @@
 
     var overdue = card('Overdue Notes of Lesson', d.overdue.length ? xlsxBtn('dash-overdue') : '', d.overdue.length
       ? '<ul class="list">' + d.overdue.map(function (n) {
-          return '<li>' + empCell(n.emp) + '<span class="list__r"><span class="muted small">week of ' + fmtShort(n.week) + '</span><span class="badge b-bad num">' + plural(diffDays(n.due, d.t), 'day') + ' late</span></span></li>';
+          return '<li>' + empCell(n.emp) + '<span class="list__r"><span class="muted small">' + monthLabel(n.month) + ' · ' + n.count + ' missing</span><span class="badge b-bad num">' + plural(n.days, 'day') + ' late</span></span></li>';
         }).join('') + '</ul>'
       : empty('No lesson notes are overdue.'));
 
@@ -755,48 +774,42 @@
   function nolList() {
     var t = todayISO();
     return db.nol.filter(function (n) {
+      if (n.month !== ui.nol.month || !empById(n.emp)) return false;
       if (ui.nol.emp && n.emp !== ui.nol.emp) return false;
-      if (ui.nol.status !== 'all' && nolStatus(n, t) !== ui.nol.status) return false;
+      if (ui.nol.status !== 'all' && !nolSlots(n, t).some(function (x) { return x.status === ui.nol.status; })) return false;
       return true;
-    }).sort(function (a, b) { return a.week < b.week ? 1 : a.week > b.week ? -1 : empName(a.emp).localeCompare(empName(b.emp)); });
+    }).sort(function (a, b) { return byStaffId(empById(a.emp), empById(b.emp)); });
   }
   function viewNol() {
-    var t = todayISO(), list = nolList(), week = ui.nol.week;
+    var t = todayISO(), list = nolList(), month = ui.nol.month, ml = monthLabel(month), due = S().nolDueDays;
     var writers = working().filter(function (e) { return e.nol; });
-    var have = {}; db.nol.forEach(function (n) { if (n.week === week) have[n.emp] = 1; });
+    var have = {}; db.nol.forEach(function (n) { if (n.month === month) have[n.emp] = 1; });
     var missing = writers.filter(function (e) { return !have[e.id]; }).length;
     var counts = { ontime: 0, late: 0, pending: 0, overdue: 0 };
-    db.nol.forEach(function (n) { counts[nolStatus(n, t)]++; });
+    db.nol.forEach(function (n) { if (n.month === month && empById(n.emp)) nolSlots(n, t).forEach(function (x) { counts[x.status]++; }); });
     var statusSel = '<select data-f="nol.status" aria-label="Status"><option value="all">Every status</option>' +
       ['overdue', 'pending', 'late', 'ontime'].map(function (k) { return '<option value="' + k + '"' + (ui.nol.status === k ? ' selected' : '') + '>' + NOL_LOOK[k].name + ' (' + counts[k] + ')</option>'; }).join('') + '</select>';
+    var head = [0, 1, 2, 3].map(function (i) { return '<th>' + ord(i + 1) + ' <span class="small">· due ' + ord(due[i]) + '</span></th>'; }).join('');
     var rows = list.map(function (n) {
-      var st = nolStatus(n, t), L = NOL_LOOK[st];
-      return '<tr><td>' + empCell(n.emp) + '</td><td class="num">' + fmtShort(n.week) + ' – ' + fmtShort(addDays(n.week, 6)) + '</td><td class="num">' + fmt(n.due) + '</td>' +
-        '<td class="num">' + (n.submitted ? fmt(n.submitted) : '<button type="button" class="btn btn--xs" data-act="nol-submit" data-arg="' + n.id + '">Submitted today</button>') + '</td>' +
-        '<td><span class="badge ' + L.cls + '">' + L.name + (st === 'late' ? ' · ' + plural(diffDays(n.due, n.submitted), 'day') : st === 'overdue' ? ' · ' + plural(diffDays(n.due, t), 'day') : '') + '</span></td>' +
-        '<td class="actions"><button type="button" class="iconbtn" data-act="nol-edit" data-arg="' + n.id + '" aria-label="Edit" title="Edit">' + ICON.edit + '</button>' +
-        '<button type="button" class="iconbtn" data-act="nol-del" data-arg="' + n.id + '" aria-label="Delete" title="Delete">' + ICON.del + '</button></td></tr>';
+      var cells = nolSlots(n, t).map(function (sl, i) {
+        return '<td class="nolcell"><input type="date" class="nolinput nolinput--' + sl.status + '" data-nol="' + n.id + ':' + i + '" value="' + esc(sl.submitted) + '" aria-label="' + ord(i + 1) + ' submission date for ' + esc(empName(n.emp)) + '">' +
+          '<span class="nolnote nolnote--' + sl.status + '">' + nolNote(sl) + '</span></td>';
+      }).join('');
+      var extra = n.extra && n.extra.length ? ' <span class="badge b-muted" title="Older weekly submissions that did not fit in four: ' + esc(n.extra.map(fmt).join(', ')) + '">+' + n.extra.length + '</span>' : '';
+      return '<tr><td>' + empCell(n.emp) + '</td>' + cells + '<td class="num"><b class="noldone">' + nolDone(n) + ' / 4</b>' + extra + '</td>' +
+        '<td class="actions"><button type="button" class="iconbtn" data-act="nol-del" data-arg="' + n.id + '" aria-label="Remove ' + esc(empName(n.emp)) + ' for ' + ml + '" title="Remove">' + ICON.del + '</button></td></tr>';
     }).join('');
-    var weekBar = '<div class="card card--flat"><div class="weekbar"><span>Week of</span>' +
-      '<div class="datepick"><button type="button" class="iconbtn" data-act="nol-week" data-arg="-7" aria-label="Previous week">' + ICON.prev + '</button>' +
-      '<input type="date" data-f="nol.week" value="' + week + '" aria-label="Week starting"><button type="button" class="iconbtn" data-act="nol-week" data-arg="7" aria-label="Next week">' + ICON.next + '</button></div>' +
-      '<span class="muted small">due ' + DAYS[dow(nolDue(week))] + ' ' + fmt(nolDue(week)) + '</span>' +
-      '<button type="button" class="btn btn--sm btn--primary" data-act="nol-week-add"' + (missing ? '' : ' disabled') + '>' + ICON.plus + '<span>' + (missing ? 'Add this week for ' + plural(missing, 'teacher') : 'This week is added for everyone') + '</span></button>' +
+    var bar = '<div class="card card--flat"><div class="weekbar"><span>Month</span>' +
+      '<div class="datepick"><button type="button" class="iconbtn" data-act="nol-month" data-arg="-1" aria-label="Previous month">' + ICON.prev + '</button>' +
+      '<input type="month" data-f="nol.month" value="' + month + '" aria-label="Month"><button type="button" class="iconbtn" data-act="nol-month" data-arg="1" aria-label="Next month">' + ICON.next + '</button></div>' +
+      '<button type="button" class="btn btn--sm btn--primary" data-act="nol-month-add"' + (missing ? '' : ' disabled') + '>' + ICON.plus + '<span>' + (missing ? 'Add ' + ml + ' for ' + plural(missing, 'teacher') : ml + ' is added for everyone') + '</span></button>' +
       '<button type="button" class="btn btn--sm" data-act="nol-add">Add one</button></div></div>';
-    return weekBar + '<div class="bar"><div class="filters">' + statusSel + '<select data-f="nol.emp" aria-label="Employee">' + empOptions(ui.nol.emp, true) + '</select></div>' +
+    return bar + '<div class="bar"><div class="filters">' + statusSel + '<select data-f="nol.emp" aria-label="Employee">' + empOptions(ui.nol.emp, true) + '</select></div>' +
       '<div class="bar__r">' + xlsxBtn('nol') + '</div></div>' +
-      '<p class="muted small">Status is worked out from the dates: <b>on time</b> if submitted by the due date, <b>late</b> if after it, <b>pending</b> before the due date, <b>overdue</b> once it has passed.</p>' +
-      (list.length ? '<div class="table-wrap"><table><thead><tr><th>Employee</th><th>Week</th><th>Due</th><th>Submitted</th><th>Status</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-        : empty(db.nol.length ? 'Nothing matches.' : 'No Notes of Lesson recorded yet. Pick a week above and add it for everyone.'));
-  }
-  function nolForm(n) {
-    n = n || { week: ui.nol.week, due: nolDue(ui.nol.week) };
-    return '<label class="field">Employee<select name="emp" required>' + empOptions(n.emp, false, n.emp ? null : working()) + '</select></label>' +
-      '<p class="hint" style="margin:0">For the week of <b>' + fmtShort(n.week) + ' – ' + fmt(addDays(n.week, 6)) + '</b>' + (n.id ? '' : '. Change the week at the top of the page.') + '</p>' +
-      '<div class="grid2f">' +
-        '<label class="field">Due date<input name="due" type="date" value="' + esc(n.due) + '" required></label>' +
-        '<label class="field">Date submitted<input name="submitted" type="date" value="' + esc(n.submitted) + '"></label>' +
-      '</div><p class="hint">Leave "Date submitted" empty if it has not come in yet.</p>';
+      '<p class="muted small">Notes of Lesson are submitted four times a month. Type the date each one came in. They are due on the ' + due.map(ord).join(', ') + ' of the month (change this in Settings). ' +
+      '<b>On time</b> if by the due day, <b>late</b> if after it, <b>pending</b> before it, <b>overdue</b> once it has passed.</p>' +
+      (list.length ? '<div class="table-wrap"><table class="nol"><thead><tr><th>Employee</th>' + head + '<th>Done</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+        : empty(db.nol.some(function (n) { return n.month === month; }) ? 'Nothing matches.' : 'No Notes of Lesson for ' + ml + ' yet. Click <strong>Add ' + ml + '</strong> above to add it for everyone.'));
   }
 
   /* ---------- Remarks ---------- */
@@ -859,7 +872,7 @@
       '<div class="table-wrap"><table><thead><tr><th>Code</th><th>Name</th><th>Days a year <span class="muted small">0 = no limit</span></th><th></th></tr></thead><tbody>' + types + '</tbody></table></div>' +
       '<div class="grid2f">' +
         '<label class="field">Leave year starts in<select data-set="yearStart">' + MONTHS.map(function (m, i) { return '<option value="' + (i + 1) + '"' + (S().yearStart === i + 1 ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select></label>' +
-        '<label class="field">Notes of Lesson are due on<select data-set="nolDueDay">' + [[0, 'Sunday (first day of the week)'], [1, 'Monday'], [2, 'Tuesday'], [3, 'Wednesday'], [4, 'Thursday'], [5, 'Friday'], [6, 'Saturday']].map(function (d) { return '<option value="' + d[0] + '"' + (S().nolDueDay === d[0] ? ' selected' : '') + '>' + d[1] + '</option>'; }).join('') + '</select></label>' +
+        '<div class="field">Notes of Lesson are due on these days of the month<div class="dueday-row">' + [0, 1, 2, 3].map(function (i) { return '<input class="cell" type="number" min="1" max="31" step="1" data-nold="' + i + '" value="' + S().nolDueDays[i] + '" aria-label="Due day ' + (i + 1) + '">'; }).join('') + '</div></div>' +
       '</div>' +
       '<label class="check"><input type="checkbox" data-set="skipSundays"' + (S().skipSundays ? ' checked' : '') + '> Don\'t count Sundays in leave days</label>');
     var school = card('School', '', '<label class="field">School name (printed on the register)<input data-set="school" value="' + esc(db.school) + '"></label>');
@@ -913,9 +926,9 @@
     },
     nol: function () {
       var t = todayISO();
-      return ['Notes of Lesson', [['Employee ID', 'Name', 'Week starting', 'Due', 'Submitted', 'Status']].concat(nolList().map(function (n) {
-        var e = empById(n.emp) || {};
-        return [e.staffId, e.name, n.week, n.due, n.submitted || '', NOL_LOOK[nolStatus(n, t)].name];
+      return ['Notes of Lesson ' + ui.nol.month, [['Employee ID', 'Name', 'Month', '1st submitted', '2nd submitted', '3rd submitted', '4th submitted', 'Submitted', 'On time', 'Late', 'Overdue']].concat(nolList().map(function (n) {
+        var e = empById(n.emp) || {}, sl = nolSlots(n, t), c = function (k) { return sl.filter(function (x) { return x.status === k; }).length; };
+        return [e.staffId, e.name, monthLabel(n.month)].concat(n.subs, [nolDone(n), c('ontime'), c('late'), c('overdue')]);
       }))];
     },
     remarks: function () {
@@ -932,8 +945,7 @@
       return ['Upcoming leave', [['Employee ID', 'Name', 'Leave type', 'From', 'To', 'Days']].concat(dashData().upcoming.map(function (l) { var e = empById(l.emp) || {}; return [e.staffId, e.name, typeById(l.type).name, l.from, l.to, Number(l.days) || 0]; }))];
     },
     'dash-overdue': function () {
-      var t = todayISO();
-      return ['Overdue lesson notes', [['Employee ID', 'Name', 'Week starting', 'Due', 'Days late']].concat(dashData().overdue.map(function (n) { var e = empById(n.emp) || {}; return [e.staffId, e.name, n.week, n.due, diffDays(n.due, t)]; }))];
+      return ['Overdue lesson notes', [['Employee ID', 'Name', 'Month', 'Missing', 'Oldest due', 'Days late']].concat(dashData().overdue.map(function (n) { var e = empById(n.emp) || {}; return [e.staffId, e.name, monthLabel(n.month), n.count, n.oldest, n.days]; }))];
     },
     'dash-over': function () {
       var d = dashData();
@@ -1012,6 +1024,35 @@
     closeModal(); ui = freshUi(); ui.page = 'set';
     commit(what + ': ' + plural(db.employees.length, 'employee') + '.');
   }
+  /* Notes of Lesson used to be one entry per teacher per week. They are now one record per teacher per month with
+     four submitted dates, so older weekly entries are folded into months (first four by week; any more that have a
+     date are kept as "extra" and shown as +N). */
+  function migrateNol(d) {
+    var b = blank();
+    if (!Array.isArray(d.settings.nolDueDays) || d.settings.nolDueDays.length !== 4) d.settings.nolDueDays = b.settings.nolDueDays;
+    var fresh = [], groups = {}, order = [];
+    d.nol.forEach(function (n) {
+      if (Array.isArray(n.subs)) { n.subs = [0, 1, 2, 3].map(function (i) { return n.subs[i] || ''; }); fresh.push(n); return; }
+      var month = String(n.due || n.week || '').slice(0, 7);
+      if (!n.emp || !/^\d{4}-\d{2}$/.test(month)) return;
+      var key = n.emp + '|' + month;
+      if (!groups[key]) { groups[key] = { emp: n.emp, month: month, list: [] }; order.push(key); }
+      groups[key].list.push(n);
+    });
+    order.forEach(function (key) {
+      var g = groups[key], rec = fresh.find(function (x) { return x.emp === g.emp && x.month === g.month; });
+      if (!rec) { rec = { id: uid(), emp: g.emp, month: g.month, subs: ['', '', '', ''] }; fresh.push(rec); }
+      g.list.sort(function (x, y) { return String(x.week || x.due) < String(y.week || y.due) ? -1 : 1; });
+      var slot = 0;
+      g.list.forEach(function (n) {
+        var sub = n.submitted || '';
+        while (slot < 4 && rec.subs[slot]) slot++;
+        if (slot < 4) { rec.subs[slot] = sub; slot++; }
+        else if (sub) (rec.extra = rec.extra || []).push(sub);
+      });
+    });
+    d.nol = fresh;
+  }
   function upgrade(d) {
     var b = blank();
     d.settings = Object.assign({}, b.settings, d.settings || {});
@@ -1020,7 +1061,7 @@
     if (!d.attendance || typeof d.attendance !== 'object') d.attendance = {};
     if (!d.school) d.school = b.school;
     d.employees.forEach(function (e) { if (EMP_TYPES.indexOf(e.type) < 0) e.type = 'Regular'; });   // before this field existed
-    d.nol.forEach(function (n) { if (n.week && dow(n.week) !== 0) n.week = sundayOf(n.week); });   // older entries counted weeks from Monday
+    migrateNol(d);
     return d;
   }
 
@@ -1137,22 +1178,35 @@
       });
     },
 
-    'nol-week': function (n) { ui.nol.week = addDays(ui.nol.week, +n); render(); },
-    'nol-week-add': function () {
-      var w = ui.nol.week, have = {}, n = 0;
-      db.nol.forEach(function (x) { if (x.week === w) have[x.emp] = 1; });
-      working().filter(function (e) { return e.nol && !have[e.id]; }).forEach(function (e) {
-        db.nol.push({ id: uid(), emp: e.id, week: w, due: nolDue(w), submitted: '' }); n++;
-      });
-      commit('Added the week of ' + fmt(w) + ' for ' + plural(n, 'teacher'));
+    'nol-month': function (n) {
+      var y = +ui.nol.month.slice(0, 4), m = +ui.nol.month.slice(5, 7) + (+n);
+      if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
+      ui.nol.month = y + '-' + p2(m); render();
     },
-    'nol-add': function () { nolModal(null); },
-    'nol-edit': function (id) { nolModal(db.nol.find(function (x) { return x.id === id; })); },
-    'nol-submit': function (id) { var n = db.nol.find(function (x) { return x.id === id; }); n.submitted = todayISO(); commit('Marked submitted today'); },
+    'nol-month-add': function () {
+      var m = ui.nol.month, have = {}, n = 0;
+      db.nol.forEach(function (x) { if (x.month === m) have[x.emp] = 1; });
+      working().filter(function (e) { return e.nol && !have[e.id]; }).forEach(function (e) {
+        db.nol.push({ id: uid(), emp: e.id, month: m, subs: ['', '', '', ''] }); n++;
+      });
+      commit('Added ' + monthLabel(m) + ' for ' + plural(n, 'teacher'));
+    },
+    'nol-add': function () {
+      var m = ui.nol.month, have = {};
+      db.nol.forEach(function (x) { if (x.month === m) have[x.emp] = 1; });
+      var free = working().filter(function (e) { return !have[e.id]; });
+      if (!free.length) { toast('Everyone already has ' + monthLabel(m) + '.', true); return; }
+      modal('Add Notes of Lesson', '<label class="field">Employee<select name="emp" required>' + empOptions('', false, free) + '</select></label>' +
+        '<p class="hint" style="margin:0">For <b>' + monthLabel(m) + '</b>. Change the month at the top of the page.</p>', function (d) {
+          if (!d.emp) return 'Choose the employee.';
+          if (nolRecFor(d.emp, m)) return 'This employee already has ' + monthLabel(m) + '.';
+          db.nol.push({ id: uid(), emp: d.emp, month: m, subs: ['', '', '', ''] }); closeModal(); commit('Added');
+        });
+    },
     'nol-del': function (id) {
       var n = db.nol.find(function (x) { return x.id === id; });
-      confirmBox('Delete this entry?', esc(empName(n.emp)) + ', week of ' + fmt(n.week) + '.', 'Delete', function () {
-        db.nol = db.nol.filter(function (x) { return x.id !== id; }); closeModal(); commit('Entry deleted');
+      confirmBox('Remove this row?', esc(empName(n.emp)) + ', ' + monthLabel(n.month) + '. Its four dates are deleted.', 'Remove', function () {
+        db.nol = db.nol.filter(function (x) { return x.id !== id; }); closeModal(); commit('Removed');
       });
     },
 
@@ -1238,18 +1292,6 @@
       }
     });
   }
-  function nolModal(n) {
-    modal(n ? 'Edit Notes of Lesson' : 'Add Notes of Lesson', nolForm(n), function (d) {
-      if (!d.emp) return 'Choose the employee.';
-      if (!d.due) return 'Enter the due date.';
-      var week = n ? n.week : ui.nol.week;
-      if (db.nol.some(function (x) { return x !== n && x.emp === d.emp && x.week === week; })) return 'There is already an entry for this employee and week.';
-      var v = { emp: d.emp, week: week, due: d.due, submitted: d.submitted || '' };
-      if (n) Object.assign(n, v); else { v.id = uid(); db.nol.push(v); }
-      closeModal(); commit('Saved');
-    });
-  }
-
   /* ---------- events ---------- */
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest('[data-act]');
@@ -1258,8 +1300,27 @@
     var fn = ACT[t.getAttribute('data-act')];
     if (fn) { ev.preventDefault(); fn(t.getAttribute('data-arg')); }
   });
+  // A date typed into one of the four boxes is saved without redrawing the page, so the cursor stays put.
+  function nolDateChanged(input) {
+    var p = input.getAttribute('data-nol').split(':'), rec = db.nol.find(function (x) { return x.id === p[0]; }), i = +p[1];
+    if (!rec) return;
+    var v = input.value;
+    if (v && !/^(20\d\d|2100)-\d\d-\d\d$/.test(v)) return;          // the year is still being typed
+    if ((rec.subs[i] || '') === v) return;
+    rec.subs[i] = v;
+    var sl = nolSlot(rec, i), note = input.parentNode.querySelector('.nolnote'), done = input.closest('tr').querySelector('.noldone');
+    input.className = 'nolinput nolinput--' + sl.status;
+    note.className = 'nolnote nolnote--' + sl.status; note.textContent = nolNote(sl);
+    if (done) done.textContent = nolDone(rec) + ' / 4';
+    commitQuiet();
+  }
   document.addEventListener('change', function (ev) {
     var t = ev.target;
+    if (t.getAttribute('data-nol')) { nolDateChanged(t); return; }
+    if (t.getAttribute('data-nold') !== null) {
+      var days = Array.prototype.map.call(document.querySelectorAll('[data-nold]'), function (el) { return Math.min(31, Math.max(1, parseInt(el.value, 10) || 1)); }).sort(function (a, b) { return a - b; });
+      S().nolDueDays = days; commit('Due days saved'); return;
+    }
     var f = t.getAttribute('data-f');
     if (f && t.tagName === 'SELECT' || (f && t.type === 'date') || (f && t.type === 'month')) { setFilter(f, t.value); return; }
     var lt = t.getAttribute('data-lt');
@@ -1292,7 +1353,7 @@
     else {
       var p = path.split('.');
       if (path === 'leave.year') value = Number(value);
-      if (path === 'nol.week') value = value ? sundayOf(value) : sundayOf(todayISO());
+      if (path === 'nol.month') value = /^\d{4}-\d{2}$/.test(value) ? value : todayISO().slice(0, 7);
       if ((path === 'att.date' || path === 'att.month') && !value) return;
       ui[p[0]][p[1]] = value;
     }
