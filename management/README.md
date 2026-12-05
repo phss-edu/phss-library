@@ -17,8 +17,8 @@ and the library does not link to it.
   sanctioned it. *Used against limit* shows each employee's days against the yearly limits. Saving warns about
   **overlapping leave** and **going over the limit**, and those entries are flagged in the list.
 - **Notes of Lesson**: submitted four times a month. Pick a month and type the four dates each teacher submitted.
-  The four due days of the month are set in Settings (7th, 14th, 21st and 28th to begin with); each date is marked
-  on time, late, pending or overdue from them.
+  The four due dates start from the days set in Settings (7th, 14th, 21st and 28th to begin with); type a different due
+  date above any column to change it for that month. Each date is marked on time, late, pending or overdue from them.
   Status is worked out from the dates: on time, late, pending or overdue.
 - **Remarks**: private management notes about an employee.
 - **Dashboard**: today's attendance, who is on leave, upcoming leave (30 days), overdue lesson notes, anyone over a leave limit.

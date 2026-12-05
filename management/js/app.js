@@ -95,7 +95,7 @@
         ],
         yearStart: 1, skipSundays: true, nolDueDays: [7, 14, 21, 28]
       },
-      employees: [], attendance: {}, leaves: [], nol: [], remarks: [],
+      employees: [], attendance: {}, leaves: [], nol: [], nolDue: {}, remarks: [],
       meta: { lastBackup: null, created: new Date().toISOString() }
     };
   }
@@ -163,10 +163,16 @@
      Teachers submit four times a month. A record is one teacher for one month, holding the four dates submitted;
      the four due days come from Settings (a day of the month for each, 7, 14, 21 and 28 to begin with). */
   function ord(n) { var x = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (x[(v - 20) % 10] || x[v] || x[0]); }
-  function nolDueOf(month, i) {
+  function nolDefaultDue(month, i) {
     var day = Math.min(Math.max(1, parseInt(S().nolDueDays[i], 10) || 1), daysInMonth(month));
     return month + '-' + p2(day);
   }
+  // A due date typed for this month wins; otherwise the day from Settings.
+  function nolDueOf(month, i) {
+    var m = db.nolDue && db.nolDue[month];
+    return (m && m[i]) || nolDefaultDue(month, i);
+  }
+  function nolDueIsManual(month, i) { var m = db.nolDue && db.nolDue[month]; return !!(m && m[i]); }
   function nolSlot(rec, i, today) {
     var due = nolDueOf(rec.month, i), sub = rec.subs[i] || '', t = today || todayISO(), status;
     if (sub) status = sub <= due ? 'ontime' : 'late'; else status = t > due ? 'overdue' : 'pending';
@@ -789,7 +795,13 @@
     db.nol.forEach(function (n) { if (n.month === month && empById(n.emp)) nolSlots(n, t).forEach(function (x) { counts[x.status]++; }); });
     var statusSel = '<select data-f="nol.status" aria-label="Status"><option value="all">Every status</option>' +
       ['overdue', 'pending', 'late', 'ontime'].map(function (k) { return '<option value="' + k + '"' + (ui.nol.status === k ? ' selected' : '') + '>' + NOL_LOOK[k].name + ' (' + counts[k] + ')</option>'; }).join('') + '</select>';
-    var head = [0, 1, 2, 3].map(function (i) { return '<th>' + ord(i + 1) + ' <span class="small">· due ' + ord(due[i]) + '</span></th>'; }).join('');
+    var head = [0, 1, 2, 3].map(function (i) {
+      var manual = nolDueIsManual(month, i);
+      return '<th class="nolhead"><span>' + ord(i + 1) + ' submission</span><label class="nolhead__due"><span>Due</span>' +
+        '<input type="date" class="nolinput nolinput--due' + (manual ? ' is-manual' : '') + '" data-noldue="' + i + '" value="' + nolDueOf(month, i) + '"' +
+        ' title="' + (manual ? 'Typed for this month. Clear the date to go back to the Settings day.' : 'From Settings. Type another date to change it for this month.') + '"' +
+        ' aria-label="Due date of the ' + ord(i + 1) + ' submission in ' + ml + '"></label></th>';
+    }).join('');
     var rows = list.map(function (n) {
       var cells = nolSlots(n, t).map(function (sl, i) {
         return '<td class="nolcell"><input type="date" class="nolinput nolinput--' + sl.status + '" data-nol="' + n.id + ':' + i + '" value="' + esc(sl.submitted) + '" aria-label="' + ord(i + 1) + ' submission date for ' + esc(empName(n.emp)) + '">' +
@@ -806,7 +818,7 @@
       '<button type="button" class="btn btn--sm" data-act="nol-add">Add one</button></div></div>';
     return bar + '<div class="bar"><div class="filters">' + statusSel + '<select data-f="nol.emp" aria-label="Employee">' + empOptions(ui.nol.emp, true) + '</select></div>' +
       '<div class="bar__r">' + xlsxBtn('nol') + '</div></div>' +
-      '<p class="muted small">Notes of Lesson are submitted four times a month. Type the date each one came in. They are due on the ' + due.map(ord).join(', ') + ' of the month (change this in Settings). ' +
+      '<p class="muted small">Notes of Lesson are submitted four times a month. Type the date each one came in. The due date above each column starts from Settings (the ' + due.map(ord).join(', ') + ' of the month); type another date there to change it for this month, for everyone. ' +
       '<b>On time</b> if by the due day, <b>late</b> if after it, <b>pending</b> before it, <b>overdue</b> once it has passed.</p>' +
       (list.length ? '<div class="table-wrap"><table class="nol"><thead><tr><th>Employee</th>' + head + '<th>Done</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
         : empty(db.nol.some(function (n) { return n.month === month; }) ? 'Nothing matches.' : 'No Notes of Lesson for ' + ml + ' yet. Click <strong>Add ' + ml + '</strong> above to add it for everyone.'));
@@ -872,7 +884,7 @@
       '<div class="table-wrap"><table><thead><tr><th>Code</th><th>Name</th><th>Days a year <span class="muted small">0 = no limit</span></th><th></th></tr></thead><tbody>' + types + '</tbody></table></div>' +
       '<div class="grid2f">' +
         '<label class="field">Leave year starts in<select data-set="yearStart">' + MONTHS.map(function (m, i) { return '<option value="' + (i + 1) + '"' + (S().yearStart === i + 1 ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select></label>' +
-        '<div class="field">Notes of Lesson are due on these days of the month<div class="dueday-row">' + [0, 1, 2, 3].map(function (i) { return '<input class="cell" type="number" min="1" max="31" step="1" data-nold="' + i + '" value="' + S().nolDueDays[i] + '" aria-label="Due day ' + (i + 1) + '">'; }).join('') + '</div></div>' +
+        '<div class="field">Notes of Lesson are due on these days of the month <span class="muted small">(you can change the dates for any month on that page)</span><div class="dueday-row">' + [0, 1, 2, 3].map(function (i) { return '<input class="cell" type="number" min="1" max="31" step="1" data-nold="' + i + '" value="' + S().nolDueDays[i] + '" aria-label="Due day ' + (i + 1) + '">'; }).join('') + '</div></div>' +
       '</div>' +
       '<label class="check"><input type="checkbox" data-set="skipSundays"' + (S().skipSundays ? ' checked' : '') + '> Don\'t count Sundays in leave days</label>');
     var school = card('School', '', '<label class="field">School name (printed on the register)<input data-set="school" value="' + esc(db.school) + '"></label>');
@@ -926,9 +938,9 @@
     },
     nol: function () {
       var t = todayISO();
-      return ['Notes of Lesson ' + ui.nol.month, [['Employee ID', 'Name', 'Month', '1st submitted', '2nd submitted', '3rd submitted', '4th submitted', 'Submitted', 'On time', 'Late', 'Overdue']].concat(nolList().map(function (n) {
+      return ['Notes of Lesson ' + ui.nol.month, [['Employee ID', 'Name', 'Month', '1st submitted', '2nd submitted', '3rd submitted', '4th submitted', '1st due', '2nd due', '3rd due', '4th due', 'Submitted', 'On time', 'Late', 'Overdue']].concat(nolList().map(function (n) {
         var e = empById(n.emp) || {}, sl = nolSlots(n, t), c = function (k) { return sl.filter(function (x) { return x.status === k; }).length; };
-        return [e.staffId, e.name, monthLabel(n.month)].concat(n.subs, [nolDone(n), c('ontime'), c('late'), c('overdue')]);
+        return [e.staffId, e.name, monthLabel(n.month)].concat(n.subs, sl.map(function (x) { return x.due; }), [nolDone(n), c('ontime'), c('late'), c('overdue')]);
       }))];
     },
     remarks: function () {
@@ -1062,6 +1074,13 @@
     if (!d.school) d.school = b.school;
     d.employees.forEach(function (e) { if (EMP_TYPES.indexOf(e.type) < 0) e.type = 'Regular'; });   // before this field existed
     migrateNol(d);
+    // Due dates typed for a month (four per month, empty = use the Settings day).
+    if (!d.nolDue || typeof d.nolDue !== 'object' || Array.isArray(d.nolDue)) d.nolDue = {};
+    Object.keys(d.nolDue).forEach(function (m) {
+      var a = d.nolDue[m];
+      if (!Array.isArray(a) || !/^\d{4}-\d{2}$/.test(m)) { delete d.nolDue[m]; return; }
+      d.nolDue[m] = [0, 1, 2, 3].map(function (i) { return /^\d{4}-\d{2}-\d{2}$/.test(a[i]) ? a[i] : ''; });
+    });
     return d;
   }
 
@@ -1301,22 +1320,44 @@
     if (fn) { ev.preventDefault(); fn(t.getAttribute('data-arg')); }
   });
   // A date typed into one of the four boxes is saved without redrawing the page, so the cursor stays put.
+  var DATE_OK = /^(20\d\d|2100)-\d\d-\d\d$/;
+  // Repaint one date box's colour and note from the data (used after a date or a due date changes).
+  function refreshNolCell(input) {
+    var p = input.getAttribute('data-nol').split(':'), rec = db.nol.find(function (x) { return x.id === p[0]; }), i = +p[1];
+    if (!rec) return;
+    var sl = nolSlot(rec, i), note = input.parentNode.querySelector('.nolnote');
+    input.className = 'nolinput nolinput--' + sl.status;
+    note.className = 'nolnote nolnote--' + sl.status; note.textContent = nolNote(sl);
+  }
   function nolDateChanged(input) {
     var p = input.getAttribute('data-nol').split(':'), rec = db.nol.find(function (x) { return x.id === p[0]; }), i = +p[1];
     if (!rec) return;
     var v = input.value;
-    if (v && !/^(20\d\d|2100)-\d\d-\d\d$/.test(v)) return;          // the year is still being typed
+    if (v && !DATE_OK.test(v)) return;          // the year is still being typed
     if ((rec.subs[i] || '') === v) return;
     rec.subs[i] = v;
-    var sl = nolSlot(rec, i), note = input.parentNode.querySelector('.nolnote'), done = input.closest('tr').querySelector('.noldone');
-    input.className = 'nolinput nolinput--' + sl.status;
-    note.className = 'nolnote nolnote--' + sl.status; note.textContent = nolNote(sl);
+    refreshNolCell(input);
+    var done = input.closest('tr').querySelector('.noldone');
     if (done) done.textContent = nolDone(rec) + ' / 4';
+    commitQuiet();
+  }
+  // A due date typed above a column applies to every teacher for that month. Clearing it goes back to the Settings day.
+  function nolDueChanged(input) {
+    var i = +input.getAttribute('data-noldue'), month = ui.nol.month, v = input.value;
+    if (v && !DATE_OK.test(v)) return;
+    var arr = (db.nolDue[month] || ['', '', '', '']).slice();
+    if (v) arr[i] = v; else { arr[i] = ''; input.value = nolDefaultDue(month, i); }
+    if (arr.some(Boolean)) db.nolDue[month] = arr; else delete db.nolDue[month];
+    var manual = nolDueIsManual(month, i);
+    input.classList.toggle('is-manual', manual);
+    input.title = manual ? 'Typed for this month. Clear the date to go back to the Settings day.' : 'From Settings. Type another date to change it for this month.';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-nol$=":' + i + '"]'), refreshNolCell);
     commitQuiet();
   }
   document.addEventListener('change', function (ev) {
     var t = ev.target;
     if (t.getAttribute('data-nol')) { nolDateChanged(t); return; }
+    if (t.getAttribute('data-noldue') !== null) { nolDueChanged(t); return; }
     if (t.getAttribute('data-nold') !== null) {
       var days = Array.prototype.map.call(document.querySelectorAll('[data-nold]'), function (el) { return Math.min(31, Math.max(1, parseInt(el.value, 10) || 1)); }).sort(function (a, b) { return a - b; });
       S().nolDueDays = days; commit('Due days saved'); return;

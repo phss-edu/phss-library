@@ -429,3 +429,10 @@ dialog.modal::backdrop { background: rgba(10, 14, 24, 0.55); }
 table.nol td { vertical-align: top; }
 .dueday-row { display: flex; gap: 8px; }
 .dueday-row .cell { width: 72px; min-width: 0; }
+/* The due-date box above each Notes of Lesson column. */
+th.nolhead { vertical-align: top; }
+.nolhead > span { display: block; }
+.nolhead__due { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-weight: 600; text-transform: none; letter-spacing: 0; }
+.nolhead__due > span { font-size: 12px; color: var(--muted); }
+.nolinput--due { height: 30px; min-width: 128px; font-size: 12px; border-color: var(--line); }
+.nolinput--due.is-manual { border-color: var(--brass); background: color-mix(in srgb, var(--brass) 14%, var(--surface)); }
