@@ -66,6 +66,21 @@
   function monthLabel(ym) { return MONTHS[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4); }
   function daysInMonth(ym) { return new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0).getDate(); }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  // How long someone has worked: "10 years 6 months", "5 months", "12 days". Blank if there is no joining date.
+  function serviceText(joined, upTo) {
+    if (!joined) return '';
+    var a = toDate(joined), b = toDate(upTo || todayISO());
+    if (b < a) return 'Not joined yet';
+    var y = b.getFullYear() - a.getFullYear(), m = b.getMonth() - a.getMonth(), d = b.getDate() - a.getDate();
+    if (d < 0) { m--; d += new Date(b.getFullYear(), b.getMonth(), 0).getDate(); }
+    if (m < 0) { y--; m += 12; }
+    var parts = [];
+    if (y) parts.push(plural(y, 'year'));
+    if (m) parts.push(plural(m, 'month'));
+    if (!parts.length) return d ? plural(d, 'day') : 'Joined today';
+    return parts.join(' ');
+  }
+  function serviceOf(e) { return e.left ? '' : serviceText(e.joined); }   // for someone who has left, the end date is not recorded
   function plural(n, w, many) { return n + ' ' + (n === 1 ? w : (many || w + 's')); }
   function num(n) { return Math.round(n * 10) / 10; }
 
@@ -488,12 +503,12 @@
       '<select data-f="emp.type" aria-label="Type"><option value="">All types</option>' + EMP_TYPES.map(function (t) { return '<option' + (ui.emp.type === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select>' +
       '</div>';
     var rows = list.map(function (e) {
-      return '<tr><td class="num">' + (sno(e) || '<span class="muted">—</span>') + '</td><td class="num">' + esc(e.staffId) + '</td><td><b>' + esc(e.name) + '</b>' + (e.left ? ' <span class="badge b-muted">Left</span>' : '') + '</td><td>' + esc(e.designation) + '</td><td><span class="badge ' + (TYPE_BADGE[e.type] || 'b-muted') + '">' + esc(e.type || 'Regular') + '</span></td><td>' + esc(e.subject) + '</td><td>' + esc(e.gender) + '</td><td class="num">' + esc(e.phone) + '</td><td class="num">' + fmt(e.dob) + '</td><td class="num">' + fmt(e.joined) + '</td>' +
+      return '<tr><td class="num">' + (sno(e) || '<span class="muted">—</span>') + '</td><td class="num">' + esc(e.staffId) + '</td><td><b>' + esc(e.name) + '</b>' + (e.left ? ' <span class="badge b-muted">Left</span>' : '') + '</td><td>' + esc(e.designation) + '</td><td><span class="badge ' + (TYPE_BADGE[e.type] || 'b-muted') + '">' + esc(e.type || 'Regular') + '</span></td><td>' + esc(e.subject) + '</td><td>' + esc(e.gender) + '</td><td class="num">' + esc(e.phone) + '</td><td class="num">' + fmt(e.dob) + '</td><td class="num">' + fmt(e.joined) + '</td><td>' + (serviceOf(e) || '<span class="muted">—</span>') + '</td>' +
         '<td class="actions"><button type="button" class="iconbtn" data-act="emp-edit" data-arg="' + e.id + '" aria-label="Edit ' + esc(e.name) + '" title="Edit">' + ICON.edit + '</button></td></tr>';
     }).join('');
     return '<div class="bar">' + tools + '<div class="bar__r">' + xlsxBtn('employees') + '<button type="button" class="btn btn--sm btn--primary" data-act="emp-add">' + ICON.plus + '<span>Add employee</span></button></div></div>' +
       '<p class="muted small">' + plural(list.length, 'employee') + '</p>' +
-      (list.length ? '<div class="table-wrap"><table><thead><tr><th title="Attendance serial number">S.No.</th><th>ID</th><th>Name</th><th>Designation</th><th>Type</th><th>Subject</th><th>Gender</th><th>Phone</th><th>Date of birth</th><th>Joined</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+      (list.length ? '<div class="table-wrap"><table><thead><tr><th title="Attendance serial number">S.No.</th><th>ID</th><th>Name</th><th>Designation</th><th>Type</th><th>Subject</th><th>Gender</th><th>Phone</th><th>Date of birth</th><th>Joined</th><th>Service</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
         : empty(db.employees.length ? 'No employees match.' : 'No employees yet. Click <strong>Add employee</strong>.'));
   }
   function empForm(e) {
@@ -512,7 +527,18 @@
       '<label class="field">Status<select name="left"><option value=""' + (!e.left ? ' selected' : '') + '>Working</option><option value="1"' + (e.left ? ' selected' : '') + '>Left the school</option></select></label>' +
       '<label class="check" style="align-self:end;min-height:46px"><input type="checkbox" name="nol"' + (e.nol ? ' checked' : '') + '> Submits Notes of Lesson</label>' +
       '</div>' +
+      '<p class="hint" data-service style="margin:0;font-weight:600"></p>' +
       '<datalist id="dl-desig">' + DESIGNATIONS.map(function (d) { return '<option value="' + d + '">'; }).join('') + '</datalist>';
+  }
+  // Keeps the "Years of service so far" line under the form in step with the joining date and status.
+  function wireService(form) {
+    var out = form.querySelector('[data-service]'), f = form.elements;
+    if (!out) return;
+    function update() {
+      var t = f.left.value === '1' ? '' : serviceText(f.joined.value);
+      out.textContent = t ? 'Years of service so far: ' + t : '';
+    }
+    form.addEventListener('input', update); form.addEventListener('change', update); update();
   }
   function nextSerial(exceptId) {
     var max = 0; db.employees.forEach(function (x) { if (x.id !== exceptId && !x.left && x.serial > max) max = x.serial; });
@@ -849,8 +875,8 @@
   function statusName(id) { return STATUS_BY[id] ? STATUS_BY[id].name : ''; }
   var XL = {
     employees: function () {
-      return ['Employees', [['S.No.', 'Employee ID', 'Name', 'Designation', 'Type', 'Subject', 'Gender', 'Phone', 'Date of birth', 'Joining date', 'Status', 'Notes of Lesson']].concat(empList().map(function (e) {
-        return [e.serial > 0 ? e.serial : '', e.staffId, e.name, e.designation, e.type || 'Regular', e.subject, e.gender, e.phone, e.dob || '', e.joined, e.left ? 'Left' : 'Working', e.nol ? 'Yes' : 'No'];
+      return ['Employees', [['S.No.', 'Employee ID', 'Name', 'Designation', 'Type', 'Subject', 'Gender', 'Phone', 'Date of birth', 'Joining date', 'Service so far', 'Status', 'Notes of Lesson']].concat(empList().map(function (e) {
+        return [e.serial > 0 ? e.serial : '', e.staffId, e.name, e.designation, e.type || 'Regular', e.subject, e.gender, e.phone, e.dob || '', e.joined, serviceOf(e), e.left ? 'Left' : 'Working', e.nol ? 'Yes' : 'No'];
       }))];
     },
     'att-day': function () {
@@ -1025,14 +1051,14 @@
       modal('Add employee', empForm(), function (d) {
         var v = readEmp(d); if (typeof v === 'string') return v;
         v.id = uid(); db.employees.push(v); closeModal(); commit('Added ' + v.name);
-      }, { wide: true });
+      }, { wide: true, onOpen: wireService });
     },
     'emp-edit': function (id) {
       var e = empById(id);
       modal('Edit ' + esc(e.name), empForm(e), function (d) {
         var v = readEmp(d, id); if (typeof v === 'string') return v;
         Object.assign(e, v); closeModal(); commit('Saved ' + e.name);
-      }, { wide: true, extra: '<button type="button" class="btn btn--danger-ghost" data-act="emp-del" data-arg="' + id + '">Delete</button>' });
+      }, { wide: true, onOpen: wireService, extra: '<button type="button" class="btn btn--danger-ghost" data-act="emp-del" data-arg="' + id + '">Delete</button>' });
     },
     'emp-del': function (id) {
       var e = empById(id);
