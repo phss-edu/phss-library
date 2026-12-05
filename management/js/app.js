@@ -43,7 +43,7 @@
       emp: { show: 'working' },
       att: { tab: 'day', date: t, month: t.slice(0, 7) },
       leave: { tab: 'records', emp: '', year: null },
-      nol: { status: 'all', emp: '', week: mondayOf(t) },
+      nol: { status: 'all', emp: '', week: sundayOf(t) },
       rem: { emp: '' }
     };
   }
@@ -57,7 +57,8 @@
   function addDays(s, n) { var d = toDate(s); d.setDate(d.getDate() + n); return iso(d); }
   function dow(s) { return toDate(s).getDay(); }
   function diffDays(a, b) { return Math.round((toDate(b) - toDate(a)) / 864e5); }
-  function mondayOf(s) { var w = dow(s); return addDays(s, w === 0 ? -6 : 1 - w); }
+  // Notes of Lesson weeks run Sunday to Saturday: this is the Sunday that starts the week a date falls in.
+  function sundayOf(s) { return addDays(s, -dow(s)); }
   function fmt(s) { if (!s) return ''; var d = toDate(s); return d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear(); }
   function fmtShort(s) { if (!s) return ''; var d = toDate(s); return d.getDate() + ' ' + MON[d.getMonth()]; }
   function monthLabel(ym) { return MONTHS[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4); }
@@ -148,7 +149,7 @@
     if (n.submitted) return n.submitted <= n.due ? 'ontime' : 'late';
     return (today || todayISO()) > n.due ? 'overdue' : 'pending';
   }
-  function nolDue(week) { var d = S().nolDueDay; return addDays(week, d === 0 ? -1 : d - 1); }
+  function nolDue(week) { return addDays(week, Number(S().nolDueDay) || 0); }
 
   /* ---------- backup reminder ---------- */
   function backupAge() {
@@ -738,7 +739,7 @@
       ['overdue', 'pending', 'late', 'ontime'].map(function (k) { return '<option value="' + k + '"' + (ui.nol.status === k ? ' selected' : '') + '>' + NOL_LOOK[k].name + ' (' + counts[k] + ')</option>'; }).join('') + '</select>';
     var rows = list.map(function (n) {
       var st = nolStatus(n, t), L = NOL_LOOK[st];
-      return '<tr><td>' + empCell(n.emp) + '</td><td class="num">' + fmtShort(n.week) + ' – ' + fmtShort(addDays(n.week, 5)) + '</td><td class="num">' + fmt(n.due) + '</td>' +
+      return '<tr><td>' + empCell(n.emp) + '</td><td class="num">' + fmtShort(n.week) + ' – ' + fmtShort(addDays(n.week, 6)) + '</td><td class="num">' + fmt(n.due) + '</td>' +
         '<td class="num">' + (n.submitted ? fmt(n.submitted) : '<button type="button" class="btn btn--xs" data-act="nol-submit" data-arg="' + n.id + '">Submitted today</button>') + '</td>' +
         '<td><span class="badge ' + L.cls + '">' + L.name + (st === 'late' ? ' · ' + plural(diffDays(n.due, n.submitted), 'day') : st === 'overdue' ? ' · ' + plural(diffDays(n.due, t), 'day') : '') + '</span></td>' +
         '<td class="actions"><button type="button" class="iconbtn" data-act="nol-edit" data-arg="' + n.id + '" aria-label="Edit" title="Edit">' + ICON.edit + '</button>' +
@@ -759,7 +760,7 @@
   function nolForm(n) {
     n = n || { week: ui.nol.week, due: nolDue(ui.nol.week) };
     return '<label class="field">Employee<select name="emp" required>' + empOptions(n.emp, false, n.emp ? null : working()) + '</select></label>' +
-      '<p class="hint" style="margin:0">For the week of <b>' + fmtShort(n.week) + ' – ' + fmt(addDays(n.week, 5)) + '</b>' + (n.id ? '' : '. Change the week at the top of the page.') + '</p>' +
+      '<p class="hint" style="margin:0">For the week of <b>' + fmtShort(n.week) + ' – ' + fmt(addDays(n.week, 6)) + '</b>' + (n.id ? '' : '. Change the week at the top of the page.') + '</p>' +
       '<div class="grid2f">' +
         '<label class="field">Due date<input name="due" type="date" value="' + esc(n.due) + '" required></label>' +
         '<label class="field">Date submitted<input name="submitted" type="date" value="' + esc(n.submitted) + '"></label>' +
@@ -826,7 +827,7 @@
       '<div class="table-wrap"><table><thead><tr><th>Code</th><th>Name</th><th>Days a year <span class="muted small">0 = no limit</span></th><th></th></tr></thead><tbody>' + types + '</tbody></table></div>' +
       '<div class="grid2f">' +
         '<label class="field">Leave year starts in<select data-set="yearStart">' + MONTHS.map(function (m, i) { return '<option value="' + (i + 1) + '"' + (S().yearStart === i + 1 ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select></label>' +
-        '<label class="field">Notes of Lesson are due on<select data-set="nolDueDay">' + [[0, 'Sunday before the week'], [1, 'Monday'], [2, 'Tuesday'], [3, 'Wednesday'], [4, 'Thursday'], [5, 'Friday'], [6, 'Saturday']].map(function (d) { return '<option value="' + d[0] + '"' + (S().nolDueDay === d[0] ? ' selected' : '') + '>' + d[1] + '</option>'; }).join('') + '</select></label>' +
+        '<label class="field">Notes of Lesson are due on<select data-set="nolDueDay">' + [[0, 'Sunday (first day of the week)'], [1, 'Monday'], [2, 'Tuesday'], [3, 'Wednesday'], [4, 'Thursday'], [5, 'Friday'], [6, 'Saturday']].map(function (d) { return '<option value="' + d[0] + '"' + (S().nolDueDay === d[0] ? ' selected' : '') + '>' + d[1] + '</option>'; }).join('') + '</select></label>' +
       '</div>' +
       '<label class="check"><input type="checkbox" data-set="skipSundays"' + (S().skipSundays ? ' checked' : '') + '> Don\'t count Sundays in leave days</label>');
     var school = card('School', '', '<label class="field">School name (printed on the register)<input data-set="school" value="' + esc(db.school) + '"></label>');
@@ -986,6 +987,7 @@
     ['employees', 'leaves', 'nol', 'remarks'].forEach(function (k) { if (!Array.isArray(d[k])) d[k] = []; });
     if (!d.attendance || typeof d.attendance !== 'object') d.attendance = {};
     if (!d.school) d.school = b.school;
+    d.nol.forEach(function (n) { if (n.week && dow(n.week) !== 0) n.week = sundayOf(n.week); });   // older entries counted weeks from Monday
     return d;
   }
 
@@ -1257,7 +1259,7 @@
     else {
       var p = path.split('.');
       if (path === 'leave.year') value = Number(value);
-      if (path === 'nol.week') value = value ? mondayOf(value) : mondayOf(todayISO());
+      if (path === 'nol.week') value = value ? sundayOf(value) : sundayOf(todayISO());
       if ((path === 'att.date' || path === 'att.month') && !value) return;
       ui[p[0]][p[1]] = value;
     }
