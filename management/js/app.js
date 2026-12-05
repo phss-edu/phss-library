@@ -514,6 +514,7 @@
   function empForm(e) {
     e = e || { nol: true, type: 'Regular' };
     return '<div class="grid2f">' +
+      '<label class="field">Attendance serial no.<input name="serial" type="number" min="1" step="1" inputmode="numeric" value="' + esc(sno(e)) + '" placeholder="e.g. ' + nextSerial(e.id) + '"></label>' +
       '<label class="field">Employee ID<input name="staffId" value="' + esc(e.staffId) + '" required placeholder="e.g. T014"></label>' +
       '<label class="field">Name<input name="name" value="' + esc(e.name) + '" required placeholder="e.g. R. Priya"></label>' +
       '<label class="field">Type<select name="type" required>' + EMP_TYPES.map(function (t) { return '<option' + ((e.type || 'Regular') === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></label>' +
@@ -522,7 +523,6 @@
       '<label class="field">Gender<select name="gender"><option value=""></option>' + ['Female', 'Male', 'Other'].map(function (g) { return '<option' + (e.gender === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></label>' +
       '<label class="field">Phone<input name="phone" type="tel" value="' + esc(e.phone) + '" inputmode="tel" placeholder="10-digit mobile"></label>' +
       '<label class="field">Date of birth<input name="dob" type="date" value="' + esc(e.dob) + '" max="' + todayISO() + '"></label>' +
-      '<label class="field">Attendance serial no.<input name="serial" type="number" min="1" step="1" inputmode="numeric" value="' + esc(sno(e)) + '" placeholder="e.g. ' + nextSerial(e.id) + '"></label>' +
       '<label class="field">Joining date<input name="joined" type="date" value="' + esc(e.joined) + '"></label>' +
       '<label class="field">Status<select name="left"><option value=""' + (!e.left ? ' selected' : '') + '>Working</option><option value="1"' + (e.left ? ' selected' : '') + '>Left the school</option></select></label>' +
       '<label class="check" style="align-self:end;min-height:46px"><input type="checkbox" name="nol"' + (e.nol ? ' checked' : '') + '> Submits Notes of Lesson</label>' +
