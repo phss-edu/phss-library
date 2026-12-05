@@ -106,6 +106,8 @@
     while (d <= to && guard++ < 800) { if (!(S().skipSundays && dow(d) === 0)) n++; d = addDays(d, 1); }
     return n;
   }
+  // A one-day leave that was marked from the daily attendance page (so the same page can clear or switch it).
+  function attLeave(empId, date) { return db.leaves.find(function (l) { return l.src === 'att' && l.emp === empId && l.from === date && l.to === date; }) || null; }
   function leavesOn(date) { return db.leaves.filter(function (l) { return l.from <= date && date <= l.to; }); }
   function leaveFor(empId, date) { return db.leaves.find(function (l) { return l.emp === empId && l.from <= date && date <= l.to; }) || null; }
   function usedDays(empId, typeId, year, exceptId) {
@@ -555,16 +557,21 @@
       var btns = STATUS.map(function (s) {
         return '<button type="button" class="stbtn ' + s.cls + '" data-act="mark" data-arg="' + e.id + ':' + s.id + '" aria-pressed="' + (cur === s.id) + '" title="' + s.name + '">' + (s.id === 'OD' ? 'OD' : s.name) + '</button>';
       }).join('');
-      return '<tr' + (cur ? '' : ' class="unmarked"') + '><td class="num">' + (sno(e) || esc(e.staffId)) + '</td><td><span class="who"><b>' + esc(e.name) + '</b><span class="muted">' + esc(e.designation) + '</span></span>' +
+      // Leave types from Settings (CL, RH, ML, EL …): one click records a one-day leave for this person.
+      var leaveBtns = S().leaveTypes.map(function (t) {
+        return '<button type="button" class="stbtn st-lv" data-act="mark-leave" data-arg="' + e.id + ':' + esc(t.id) + '" aria-pressed="' + !!(lv && lv.type === t.id) + '" title="' + esc(t.name) + '" aria-label="' + esc(t.name) + ' for ' + esc(e.name) + '">' + esc(t.id) + '</button>';
+      }).join('');
+      return '<tr' + (cur || lv ? '' : ' class="unmarked"') + '><td class="num">' + (sno(e) || esc(e.staffId)) + '</td><td><span class="who"><b>' + esc(e.name) + '</b><span class="muted">' + esc(e.designation) + '</span></span>' +
         (lv ? ' <span class="badge b-info" title="' + esc(typeById(lv.type).name) + '">On ' + esc(lv.type) + '</span>' : '') + '</td>' +
-        '<td><div class="stgroup" role="group" aria-label="Attendance for ' + esc(e.name) + '">' + btns + '</div></td></tr>';
+        '<td><div class="stline"><div class="stgroup" role="group" aria-label="Attendance for ' + esc(e.name) + '">' + btns + '</div>' +
+        (leaveBtns ? '<div class="stgroup stgroup--leave" role="group" aria-label="Leave for ' + esc(e.name) + '">' + leaveBtns + '</div>' : '') + '</div></td></tr>';
     }).join('');
     return '<div class="bar">' + picker + '<div class="bar__r">' + xlsxBtn('att-day') +
       (unmarked && staff.length ? '<button type="button" class="btn btn--sm btn--primary" data-act="mark-rest">Mark the rest Present</button>' : '') + '</div></div>' +
       (dow(date) === 0 ? '<p class="note">' + ICON.warn + '<span>This date is a Sunday.</span></p>' : '') +
       (date > todayISO() ? '<p class="note">' + ICON.warn + '<span>This date is in the future.</span></p>' : '') +
       summary +
-      (staff.length ? '<div class="table-wrap"><table class="att"><thead><tr><th title="Attendance serial number (or employee ID)">S.No.</th><th>Name</th><th>Attendance <span class="muted small">click again to clear</span></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+      (staff.length ? '<div class="table-wrap"><table class="att"><thead><tr><th title="Attendance serial number (or employee ID)">S.No.</th><th>Name</th><th>Attendance and leave <span class="muted small">click again to clear</span></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
         : empty('Add employees first.'));
   }
   /* The month's register: employees who were working during the month, one column per day. */
@@ -845,7 +852,7 @@
       var d = ui.att.date, m = db.attendance[d] || {};
       return ['Attendance ' + d, [['Date', 'S.No.', 'Employee ID', 'Name', 'Designation', 'Attendance', 'On leave']].concat(working().map(function (e) {
         var lv = leaveFor(e.id, d);
-        return [d, e.serial > 0 ? e.serial : '', e.staffId, e.name, e.designation, statusName(m[e.id]) || 'Not marked', lv ? typeById(lv.type).name : ''];
+        return [d, e.serial > 0 ? e.serial : '', e.staffId, e.name, e.designation, statusName(m[e.id]) || (lv ? typeById(lv.type).name : 'Not marked'), lv ? typeById(lv.type).name : ''];
       }))];
     },
     'att-month': function () {
@@ -1048,10 +1055,37 @@
     },
     mark: function (arg) {
       var p = arg.split(':'), d = ui.att.date;
+      // Choosing Present, Absent… replaces a one-day leave that was marked from this page.
+      var al = attLeave(p[0], d);
+      if (al) db.leaves = db.leaves.filter(function (x) { return x !== al; });
       var day = db.attendance[d] || (db.attendance[d] = {});
       if (day[p[0]] === p[1]) delete day[p[0]]; else day[p[0]] = p[1];
       if (!Object.keys(day).length) delete db.attendance[d];
       commit();
+    },
+    'mark-leave': function (arg) {
+      var p = arg.split(':'), empId = p[0], typeId = p.slice(1).join(':'), d = ui.att.date, e = empById(empId);
+      if (!e) return;
+      var ex = leaveFor(empId, d), L;
+      if (ex) {
+        if (ex.src !== 'att' || ex.from !== d || ex.to !== d) {
+          // A leave recorded in the Leave page (or covering several days) is not changed from here.
+          toast(e.name + ' already has ' + typeById(ex.type).name + ' from ' + fmtShort(ex.from) + (ex.to !== ex.from ? ' to ' + fmtShort(ex.to) : '') + '. Change it in Leave.', true);
+          return;
+        }
+        if (ex.type === typeId) { db.leaves = db.leaves.filter(function (x) { return x !== ex; }); commit(); return; }   // click again to clear
+        ex.type = typeId; L = ex;                                                                                        // switch CL -> EL
+      } else {
+        var n = countDays(d, d);
+        if (!n) { toast('Sundays are not counted as leave days (see Settings).', true); return; }
+        L = { id: uid(), emp: empId, type: typeId, from: d, to: d, days: n, reason: 'Marked in attendance', orderNo: '', sanctionedBy: '', created: new Date().toISOString(), src: 'att' };
+        db.leaves.push(L);
+        var day = db.attendance[d];
+        if (day) { delete day[empId]; if (!Object.keys(day).length) delete db.attendance[d]; }
+      }
+      commit();
+      var probs = leaveProblems(L);
+      if (probs.length) toast(e.name + ': ' + probs[0], true);
     },
     'mark-rest': function () {
       var d = ui.att.date, day = db.attendance[d] || (db.attendance[d] = {}), n = 0;
