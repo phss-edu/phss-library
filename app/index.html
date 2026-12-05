@@ -24,6 +24,7 @@
   html, body { margin: 0; height: 100%; }
   body { background: var(--bg); color: var(--ink); font-family: 'Inter', system-ui, sans-serif; display: flex; flex-direction: column; -webkit-font-smoothing: antialiased; }
   .hdr { background: var(--header); color: #F7F3EA; border-bottom: 2px solid var(--brass); padding: calc(28px + env(safe-area-inset-top)) 20px 26px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+  .logo { display: block; height: 88px; width: auto; margin-bottom: 8px; filter: drop-shadow(0 3px 8px rgba(0,0,0,0.4)); }
   .seal { width: 64px; height: 64px; border-radius: 50%; border: 2px solid var(--brass); color: var(--brass); display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
   .ta { font-family: 'Noto Serif Tamil', serif; font-weight: 600; font-size: 16px; }
   h1 { margin: 0; font-family: 'DM Serif Display', Georgia, serif; font-weight: 400; font-size: 28px; line-height: 1.15; }
@@ -43,7 +44,7 @@
 </head>
 <body>
 <header class="hdr">
-  <div class="seal" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5C4.5 4 8 4 12 6c4-2 7.5-2 10-.5V19c-2.5-1.5-6-1.5-10 .5-4-2-7.5-2-10-.5z"/><path d="M12 6v13.5"/></svg></div>
+  <img class="logo" src="../img/logo.webp" alt="PHSS school logo" width="79" height="88">
   <span class="ta" lang="ta">பள்ளப்பட்டி மேல்நிலைப் பள்ளி</span>
   <h1>Pallapatti Higher Secondary School</h1>
 </header>

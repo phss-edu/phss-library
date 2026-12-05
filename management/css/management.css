@@ -96,6 +96,8 @@ code { font-size: .92em; background: var(--track); padding: 1px 5px; border-radi
 .login__shelf span { width: 10px; }
 .login__body { padding: 30px 36px 26px; display: flex; flex-direction: column; gap: 18px; }
 .login__brand { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+.login__logo { display: block; height: 96px; width: auto; margin: 0 auto 6px; filter: drop-shadow(0 3px 6px rgba(20,25,40,0.35)); }
+.hdr__logo { height: 60px; width: auto; flex: none; filter: drop-shadow(0 2px 5px rgba(0,0,0,0.4)); }
 .login__seal { width: 64px; height: 64px; border-radius: 50%; border: 2px solid #C9A25A; color: #8A6114; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
 .login__brand h1 { margin: 0; font-size: 30px; line-height: 1.1; }
 .login__brand .ta { font-size: 18px; line-height: 1.5; }
@@ -349,6 +351,8 @@ dialog.modal::backdrop { background: rgba(10, 14, 24, 0.55); }
   .wrap { padding-left: 16px; padding-right: 16px; }
   .hdr__in { gap: 8px; padding-top: 10px; padding-bottom: 10px; }
   .hdr__seal, .themes, .hdr__meta, .hdr__photo { display: none; }
+  .hdr__logo { height: 42px; }
+  .login__logo { height: 76px; }
   .hdr__names .ta { font-size: 12px; }
   .hdr__names h1 { font-size: 18px; }
   .hdr__nav { gap: 6px; }

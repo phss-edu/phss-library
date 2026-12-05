@@ -384,7 +384,7 @@
       (fromApp() ? '<a class="login__home" href="../app/"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>PHSS home</span></a>' : '') +
       (school.photo ? '<div class="login__photo" style="background-image:url(\'' + esc(school.photo) + '\')" aria-hidden="true"></div>' : '') +
       '<div class="login__card"><div class="login__shelf" aria-hidden="true">' + shelf + '</div><div class="login__body">' +
-        '<div class="login__brand"><div class="login__seal" aria-hidden="true">' + ICON.seal + '</div>' +
+        '<div class="login__brand"><img class="login__logo" src="../img/logo.webp" alt="PHSS school logo" width="87" height="96">' +
           '<span class="ta" lang="ta">' + esc(school.nameTa) + '</span><h1 class="serif">' + esc(school.nameEn) + '</h1>' +
           '<span class="eyebrow">Staff Records · Management only</span></div>' + body +
       '</div></div>' +
@@ -411,7 +411,7 @@
     var views = { dash: viewDash, emp: viewEmployees, att: viewAttendance, leave: viewLeave, nol: viewNol, rem: viewRemarks, set: viewSettings };
     return '<div class="app">' +
       '<header class="hdr"><div class="wrap hdr__in">' +
-        '<div class="hdr__id"><div class="hdr__seal" aria-hidden="true">' + ICON.seal + '</div><div class="hdr__names">' +
+        '<div class="hdr__id"><img class="hdr__logo" src="../img/logo.webp" alt="PHSS school logo" width="55" height="60"><div class="hdr__names">' +
           '<span class="ta" lang="ta">' + esc(school.nameTa) + '</span><h1 class="serif">' + esc(db.school || school.nameEn) + '</h1>' +
           '<span class="hdr__meta"><span class="eyebrow">Staff Records</span><span aria-hidden="true">·</span><span>Management only</span></span></div></div>' +
         (school.photo ? '<div class="hdr__photo" role="img" aria-label="School photo" style="background-image:url(\'' + esc(school.photo) + '\')"></div>' : '') +

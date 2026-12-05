@@ -181,7 +181,7 @@
     var onSettings = route() === '/settings';
     return '<header class="hdr' + (flat ? ' hdr--flat' : '') + '"><div class="wrap hdr__in">' +
       '<div class="hdr__id">' +
-        '<div class="hdr__seal" aria-hidden="true">' + ICON.book + '</div>' +
+        '<img class="hdr__logo" src="img/logo.webp" alt="PHSS school logo" width="55" height="60">' +
         '<div class="hdr__names">' +
           '<span class="ta" lang="ta">' + esc(school.nameTa) + '</span>' +
           '<h1 class="serif">' + esc(school.nameEn) + '</h1>' +
@@ -235,7 +235,7 @@
         '<div class="login__shelf" aria-hidden="true">' + shelf + '</div>' +
         '<div class="login__body">' +
           '<div class="login__brand">' +
-            '<div class="login__seal" aria-hidden="true">' + ICON.book.replace('width="40" height="40"', 'width="30" height="30"').replace('stroke-width="1.4"', 'stroke-width="1.5"') + '</div>' +
+            '<img class="login__logo" src="img/logo.webp" alt="PHSS school logo" width="87" height="96">' +
             '<span class="ta" lang="ta">' + esc(school.nameTa) + '</span>' +
             '<h1 class="serif">' + esc(school.nameEn) + '</h1>' +
             '<span class="eyebrow">' + esc(school.subtitle) + '</span>' +
