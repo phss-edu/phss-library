@@ -740,7 +740,6 @@
       var st = nolStatus(n, t), L = NOL_LOOK[st];
       return '<tr><td>' + empCell(n.emp) + '</td><td class="num">' + fmtShort(n.week) + ' – ' + fmtShort(addDays(n.week, 5)) + '</td><td class="num">' + fmt(n.due) + '</td>' +
         '<td class="num">' + (n.submitted ? fmt(n.submitted) : '<button type="button" class="btn btn--xs" data-act="nol-submit" data-arg="' + n.id + '">Submitted today</button>') + '</td>' +
-        '<td><label class="check check--inline"><input type="checkbox" data-act="nol-check" data-arg="' + n.id + '"' + (n.checked ? ' checked' : '') + (n.submitted ? '' : ' disabled') + '> ' + (n.checked ? '<span class="small">' + fmtShort(n.checkedOn) + '</span>' : '<span class="small muted">Not yet</span>') + '</label></td>' +
         '<td><span class="badge ' + L.cls + '">' + L.name + (st === 'late' ? ' · ' + plural(diffDays(n.due, n.submitted), 'day') : st === 'overdue' ? ' · ' + plural(diffDays(n.due, t), 'day') : '') + '</span></td>' +
         '<td class="actions"><button type="button" class="iconbtn" data-act="nol-edit" data-arg="' + n.id + '" aria-label="Edit" title="Edit">' + ICON.edit + '</button>' +
         '<button type="button" class="iconbtn" data-act="nol-del" data-arg="' + n.id + '" aria-label="Delete" title="Delete">' + ICON.del + '</button></td></tr>';
@@ -754,17 +753,16 @@
     return weekBar + '<div class="bar"><div class="filters">' + statusSel + '<select data-f="nol.emp" aria-label="Employee">' + empOptions(ui.nol.emp, true) + '</select></div>' +
       '<div class="bar__r">' + xlsxBtn('nol') + '</div></div>' +
       '<p class="muted small">Status is worked out from the dates: <b>on time</b> if submitted by the due date, <b>late</b> if after it, <b>pending</b> before the due date, <b>overdue</b> once it has passed.</p>' +
-      (list.length ? '<div class="table-wrap"><table><thead><tr><th>Employee</th><th>Week</th><th>Due</th><th>Submitted</th><th>Checked by HM</th><th>Status</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+      (list.length ? '<div class="table-wrap"><table><thead><tr><th>Employee</th><th>Week</th><th>Due</th><th>Submitted</th><th>Status</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
         : empty(db.nol.length ? 'Nothing matches.' : 'No Notes of Lesson recorded yet. Pick a week above and add it for everyone.'));
   }
   function nolForm(n) {
     n = n || { week: ui.nol.week, due: nolDue(ui.nol.week) };
     return '<label class="field">Employee<select name="emp" required>' + empOptions(n.emp, false, n.emp ? null : working()) + '</select></label>' +
+      '<p class="hint" style="margin:0">For the week of <b>' + fmtShort(n.week) + ' – ' + fmt(addDays(n.week, 5)) + '</b>' + (n.id ? '' : '. Change the week at the top of the page.') + '</p>' +
       '<div class="grid2f">' +
-        '<label class="field">Week starting (Monday)<input name="week" type="date" value="' + esc(n.week) + '" required></label>' +
         '<label class="field">Due date<input name="due" type="date" value="' + esc(n.due) + '" required></label>' +
         '<label class="field">Date submitted<input name="submitted" type="date" value="' + esc(n.submitted) + '"></label>' +
-        '<label class="field">Checked by HM on<input name="checkedOn" type="date" value="' + esc(n.checked ? n.checkedOn : '') + '"></label>' +
       '</div><p class="hint">Leave "Date submitted" empty if it has not come in yet.</p>';
   }
 
@@ -882,9 +880,9 @@
     },
     nol: function () {
       var t = todayISO();
-      return ['Notes of Lesson', [['Employee ID', 'Name', 'Week starting', 'Due', 'Submitted', 'Checked by HM', 'Checked on', 'Status']].concat(nolList().map(function (n) {
+      return ['Notes of Lesson', [['Employee ID', 'Name', 'Week starting', 'Due', 'Submitted', 'Status']].concat(nolList().map(function (n) {
         var e = empById(n.emp) || {};
-        return [e.staffId, e.name, n.week, n.due, n.submitted || '', n.checked ? 'Yes' : 'No', n.checked ? n.checkedOn : '', NOL_LOOK[nolStatus(n, t)].name];
+        return [e.staffId, e.name, n.week, n.due, n.submitted || '', NOL_LOOK[nolStatus(n, t)].name];
       }))];
     },
     remarks: function () {
@@ -1109,7 +1107,7 @@
       var w = ui.nol.week, have = {}, n = 0;
       db.nol.forEach(function (x) { if (x.week === w) have[x.emp] = 1; });
       working().filter(function (e) { return e.nol && !have[e.id]; }).forEach(function (e) {
-        db.nol.push({ id: uid(), emp: e.id, week: w, due: nolDue(w), submitted: '', checked: false, checkedOn: '' }); n++;
+        db.nol.push({ id: uid(), emp: e.id, week: w, due: nolDue(w), submitted: '' }); n++;
       });
       commit('Added the week of ' + fmt(w) + ' for ' + plural(n, 'teacher'));
     },
@@ -1208,17 +1206,12 @@
   function nolModal(n) {
     modal(n ? 'Edit Notes of Lesson' : 'Add Notes of Lesson', nolForm(n), function (d) {
       if (!d.emp) return 'Choose the employee.';
-      if (!d.week || !d.due) return 'Enter the week and the due date.';
-      var week = mondayOf(d.week);
+      if (!d.due) return 'Enter the due date.';
+      var week = n ? n.week : ui.nol.week;
       if (db.nol.some(function (x) { return x !== n && x.emp === d.emp && x.week === week; })) return 'There is already an entry for this employee and week.';
-      var v = { emp: d.emp, week: week, due: d.due, submitted: d.submitted || '', checked: !!d.checkedOn, checkedOn: d.checkedOn || '' };
-      if (v.checked && !v.submitted) return 'Enter the date submitted before marking it checked.';
+      var v = { emp: d.emp, week: week, due: d.due, submitted: d.submitted || '' };
       if (n) Object.assign(n, v); else { v.id = uid(); db.nol.push(v); }
       closeModal(); commit('Saved');
-    }, {
-      onOpen: function (form) {
-        form.week.addEventListener('change', function () { if (form.week.value) { form.week.value = mondayOf(form.week.value); form.due.value = nolDue(form.week.value); } });
-      }
     });
   }
 
@@ -1232,11 +1225,6 @@
   });
   document.addEventListener('change', function (ev) {
     var t = ev.target;
-    if (t.getAttribute('data-act') === 'nol-check') {
-      var n = db.nol.find(function (x) { return x.id === t.getAttribute('data-arg'); });
-      n.checked = t.checked; n.checkedOn = t.checked ? todayISO() : '';
-      commit(t.checked ? 'Marked checked by HM' : 'Check removed'); return;
-    }
     var f = t.getAttribute('data-f');
     if (f && t.tagName === 'SELECT' || (f && t.type === 'date') || (f && t.type === 'month')) { setFilter(f, t.value); return; }
     var lt = t.getAttribute('data-lt');
