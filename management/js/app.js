@@ -804,7 +804,8 @@
         ' aria-label="Due date of the ' + ord(i + 1) + ' submission in ' + ml + '"></label>' +
         '<label class="nolhead__due nolhead__all"><span>All</span><input type="date" class="nolinput nolinput--due" data-nolall="' + i + '" value=""' +
         ' title="Pick a date to mark the ' + ord(i + 1) + ' submission as received on that date for everyone listed below (only those still empty)."' +
-        ' aria-label="Received date for everyone, ' + ord(i + 1) + ' submission"></label></th>';
+        ' aria-label="Received date for everyone, ' + ord(i + 1) + ' submission"></label>' +
+        '<button type="button" class="btn btn--sm nolhead__clear" data-act="nol-clear" data-arg="' + i + '" title="Clear the ' + ord(i + 1) + ' submission dates of everyone listed below">Clear all</button></th>';
     }).join('');
     var rows = list.map(function (n) {
       var cells = nolSlots(n, t).map(function (sl, i) {
@@ -1232,6 +1233,13 @@
           if (nolRecFor(d.emp, m)) return 'This employee already has ' + monthLabel(m) + '.';
           db.nol.push({ id: uid(), emp: d.emp, month: m, subs: ['', '', '', '', ''] }); closeModal(); commit('Added');
         });
+    },
+    'nol-clear': function (a) {
+      var i = +a, list = nolList().filter(function (n) { return n.subs[i]; });
+      if (!list.length) { toast('No ' + ord(i + 1) + ' submission dates to clear.', true); return; }
+      confirmBox('Clear the ' + ord(i + 1) + ' submission?', 'This removes the ' + ord(i + 1) + ' submission date of ' + plural(list.length, 'teacher') + ' listed for ' + esc(monthLabel(ui.nol.month)) + '. The other submissions stay.', 'Clear all', function () {
+        list.forEach(function (n) { n.subs[i] = ''; }); closeModal(); commit('Cleared the ' + ord(i + 1) + ' submission for ' + plural(list.length, 'teacher'));
+      });
     },
     'nol-del': function (id) {
       var n = db.nol.find(function (x) { return x.id === id; });

@@ -21,7 +21,7 @@ and the library does not link to it.
   ticks: *n / 5* per teacher and a *Submitted* row under each column. The due dates start from the days set in Settings
   (7th, 14th, 21st, 28th; the 5th has none, so it is optional until you type a due date for it); type a different due
   date above any column to change it for that month. The **All** date under each column fills that submission for every
-  teacher listed (only the empty ones). Each date is marked on time, late, pending or overdue.
+  teacher listed (only the empty ones), and **Clear all** empties that column for everyone listed (it asks first). Each date is marked on time, late, pending or overdue.
 - **Remarks**: private management notes about an employee.
 - **Dashboard**: today's attendance, who is on leave, upcoming leave (30 days), overdue lesson notes, anyone over a leave limit.
 - **Excel** (.xlsx) download on every list.
