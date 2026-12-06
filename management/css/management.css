@@ -448,3 +448,5 @@ th.nolhead { vertical-align: top; }
 .nolcell .nolnote { margin-left: 28px; }
 .nolfoot td { font-weight: 700; border-top: 2px solid var(--line); background: color-mix(in srgb, var(--brass) 10%, var(--surface)); }
 .nolfoot__n { text-align: center; }
+
+.nolhead__all { margin-top: 2px; }

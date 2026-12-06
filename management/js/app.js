@@ -801,7 +801,10 @@
       return '<th class="nolhead"><span>' + ord(i + 1) + ' submission</span><label class="nolhead__due"><span>Due</span>' +
         '<input type="date" class="nolinput nolinput--due' + (manual ? ' is-manual' : '') + '" data-noldue="' + i + '" value="' + nolDueOf(month, i) + '"' +
         ' title="' + (manual ? 'Typed for this month. Clear the date to go back to the Settings day.' : i === 4 ? 'No due date. Type one if a 5th submission is due this month.' : 'From Settings. Type another date to change it for this month.') + '"' +
-        ' aria-label="Due date of the ' + ord(i + 1) + ' submission in ' + ml + '"></label></th>';
+        ' aria-label="Due date of the ' + ord(i + 1) + ' submission in ' + ml + '"></label>' +
+        '<label class="nolhead__due nolhead__all"><span>All</span><input type="date" class="nolinput nolinput--due" data-nolall="' + i + '" value=""' +
+        ' title="Pick a date to mark the ' + ord(i + 1) + ' submission as received on that date for everyone listed below (only those still empty)."' +
+        ' aria-label="Received date for everyone, ' + ord(i + 1) + ' submission"></label></th>';
     }).join('');
     var rows = list.map(function (n) {
       var cells = nolSlots(n, t).map(function (sl, i) {
@@ -1343,6 +1346,16 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-nolcol]'), function (el) { el.textContent = nolColTotal(list, +el.getAttribute('data-nolcol')); });
     var all = document.querySelector('[data-nolall]'); if (all) all.textContent = nolAllTotal(list);
   }
+  // One date for everyone listed: fills the boxes that are still empty in that column.
+  function nolApplyAll(input) {
+    var i = +input.getAttribute('data-nolall'), v = input.value;
+    if (!v || !DATE_OK.test(v)) return;
+    var n = 0;
+    nolList().forEach(function (rec) { if (!rec.subs[i]) { rec.subs[i] = v; n++; } });
+    input.value = '';
+    if (!n) { toast('Everyone listed already has the ' + ord(i + 1) + ' submission.', true); return; }
+    commit(ord(i + 1) + ' submission set to ' + fmt(v) + ' for ' + plural(n, 'teacher'));
+  }
   // Tick = received today (the date can be edited); untick clears the date.
   function nolTicked(box) {
     var p = box.getAttribute('data-nolchk').split(':'), rec = db.nol.find(function (x) { return x.id === p[0]; }), i = +p[1];
@@ -1380,6 +1393,7 @@
   }
   document.addEventListener('change', function (ev) {
     var t = ev.target;
+    if (t.getAttribute('data-nolall') !== null) { nolApplyAll(t); return; }
     if (t.getAttribute('data-nolchk')) { nolTicked(t); return; }
     if (t.getAttribute('data-nol')) { nolDateChanged(t); return; }
     if (t.getAttribute('data-noldue') !== null) { nolDueChanged(t); return; }
