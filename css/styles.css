@@ -545,3 +545,10 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { display
 /* "PHSS home" link on the sign-in screen, shown only inside the phone app. */
 .login__home { position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 14px; z-index: 2; height: 40px; padding: 0 16px 0 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px; color: #F7F3EA; background: rgba(19,33,63,0.6); border: 1px solid rgba(247,243,234,0.3); font-size: 14px; font-weight: 600; text-decoration: none; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .login__home:hover { background: rgba(19,33,63,0.8); }
+
+/* Who is signed in: name and role beside the round initials (the initials alone on phones; tap them for details). */
+.hdr__whotext { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; max-width: 190px; text-align: right; }
+.hdr__whotext b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.hdr__whotext i { font-style: normal; font-size: 12px; color: var(--header-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+button.hdr__me { border: 0; font-family: inherit; cursor: pointer; }
+@media (max-width: 720px) { .hdr__whotext { display: none; } }

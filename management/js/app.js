@@ -425,6 +425,8 @@
           }).join('') + '</div>' +
           '<span id="sync" class="sync sync--' + syncState + '" role="status">' + syncLabel() + '</span>' +
           (fromApp() ? '<a class="hdr__btn" href="../app/" aria-label="PHSS home" data-tip="PHSS home"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></a>' : '') +
+          '<span class="hdr__whotext"><b>' + esc(account || 'Management') + '</b><i>Signed in · Management</i></span>' +
+          '<button type="button" class="hdr__me" data-act="whoami" aria-label="Signed in as ' + esc(account || 'management') + '" data-tip="Signed in as ' + esc(account || 'management') + '">' + esc(String(account || 'M').slice(0, 2).toUpperCase()) + '</button>' +
           '<button type="button" class="hdr__btn" data-act="lock" aria-label="Lock" data-tip="Lock">' + ICON.lock + '</button>' +
         '</nav></div></header>' +
       '<div class="app__body">' + rail +
@@ -1096,6 +1098,7 @@
   var ACT = {
     go: function (p) { ui.page = p; ui.q = ''; render(); },
     lock: function () { lock(''); },
+    whoami: function () { toast('Signed in as ' + (account || 'management') + '. Locks itself after 10 minutes without use.'); },
     reload: function () { location.reload(); },
     theme: function (id) { setTheme(id); render(); },
     'import-old': function () {
