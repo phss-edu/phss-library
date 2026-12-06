@@ -20,7 +20,7 @@
     var span = Math.max(1, days(loan.issued, loan.due));
     return Math.max(6, Math.min(100, Math.round(days(loan.issued, today) / span * 100)));
   }
-  var CLASSES = ['VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'].reduce(function (acc, g) { return acc.concat(['A', 'B', 'C'].map(function (x) { return g + '-' + x; })); }, []).concat(['Staff']);
+  var CLASSES = ['VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'].reduce(function (acc, g) { return acc.concat(['A', 'B', 'C', 'D', 'E'].map(function (x) { return g + '-' + x; })); }, []).concat(['Staff']);
 
   var THEMES = [
     { id: 'navy', name: 'Navy', swatch: '#1E3A6E' }, { id: 'forest', name: 'Forest', swatch: '#25553F' },
