@@ -1377,13 +1377,25 @@
   function nolDueChanged(input) {
     var i = +input.getAttribute('data-noldue'), month = ui.nol.month, v = input.value;
     if (v && !DATE_OK.test(v)) return;
+    var before = nolDueOf(month, i);
     var arr = (db.nolDue[month] || ['', '', '', '', '']).slice();
     if (v) arr[i] = v; else { arr[i] = ''; input.value = nolDefaultDue(month, i); }
     if (arr.some(Boolean)) db.nolDue[month] = arr; else delete db.nolDue[month];
     var manual = nolDueIsManual(month, i);
     input.classList.toggle('is-manual', manual);
     input.title = manual ? 'Typed for this month. Clear the date to go back to the Settings day.' : 'From Settings. Type another date to change it for this month.';
-    Array.prototype.forEach.call(document.querySelectorAll('[data-nol$=":' + i + '"]'), refreshNolCell);
+    // Everyone who was ticked on the old due date moves to the new one (dates they were given by hand stay).
+    var after = nolDueOf(month, i);
+    if (before && after && before !== after) db.nol.forEach(function (n) { if (n.month === month && n.subs[i] === before) n.subs[i] = after; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-nol$=":' + i + '"]'), function (el) {
+      var p = el.getAttribute('data-nol').split(':'), rec = db.nol.find(function (x) { return x.id === p[0]; });
+      if (rec) el.value = rec.subs[i] || '';
+      refreshNolCell(el);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('tr .noldone'), function (el) {
+      var chk = el.closest('tr').querySelector('[data-nolchk]'), rec = chk && db.nol.find(function (x) { return x.id === chk.getAttribute('data-nolchk').split(':')[0]; });
+      if (rec) el.textContent = nolDone(rec) + ' / 5';
+    });
     commitQuiet();
   }
   document.addEventListener('change', function (ev) {
