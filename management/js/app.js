@@ -175,7 +175,7 @@
   }
   function nolDueIsManual(month, i) { var m = db.nolDue && db.nolDue[month]; return !!(m && m[i]); }
   function nolSlot(rec, i, today) {
-    var due = nolDueOf(rec.month, i), sub = rec.subs[i] || '', t = today || todayISO(), status;
+    var due = nolDueOf(rec.month, i), sub = rec.subs[i] ? (due || rec.subs[i]) : '', t = today || todayISO(), status;   // ticked = submitted on the due date
     if (!due) status = sub ? 'ontime' : 'optional';   // no due date: counts only when ticked
     else if (sub) status = sub <= due ? 'ontime' : 'late'; else status = t > due ? 'overdue' : 'pending';
     return { i: i, due: due, submitted: sub, status: status, days: !due ? 0 : sub ? diffDays(due, sub) : diffDays(due, t) };
@@ -184,7 +184,7 @@
   function nolColTotal(list, i) { var c = list.filter(function (n) { return n.subs[i]; }).length; return c + ' / ' + list.length; }
   function nolAllTotal(list) { var c = 0; list.forEach(function (n) { c += nolDone(n); }); return c + ' / ' + (list.length * 5); }
   function nolNote(sl) {
-    return sl.status === 'optional' ? 'Optional' : !sl.due ? 'Submitted' : sl.status === 'ontime' ? 'On time' : sl.status === 'late' ? 'Late · ' + plural(sl.days, 'day') : sl.status === 'overdue' ? 'Overdue · ' + plural(sl.days, 'day') : 'Due ' + fmtShort(sl.due);
+    return sl.status === 'optional' ? 'Optional' : !sl.due ? 'Submitted' : sl.status === 'ontime' ? 'Submitted · ' + fmtShort(sl.due) : sl.status === 'late' ? 'Late · ' + plural(sl.days, 'day') : sl.status === 'overdue' ? 'Overdue · ' + plural(sl.days, 'day') : 'Due ' + fmtShort(sl.due);
   }
   function nolDone(rec) { return rec.subs.filter(Boolean).length; }
   function nolRecFor(empId, month) { return db.nol.find(function (n) { return n.emp === empId && n.month === month; }) || null; }
@@ -806,9 +806,8 @@
     }).join('');
     var rows = list.map(function (n) {
       var cells = nolSlots(n, t).map(function (sl, i) {
-        return '<td class="nolcell"><div class="nolrow"><input type="checkbox" class="nolchk" data-nolchk="' + n.id + ':' + i + '"' + (sl.submitted ? ' checked' : '') + ' aria-label="' + ord(i + 1) + ' submission received from ' + esc(empName(n.emp)) + '">' +
-          '<input type="date" class="nolinput nolinput--' + sl.status + '" data-nol="' + n.id + ':' + i + '" value="' + esc(sl.submitted) + '" aria-label="' + ord(i + 1) + ' submission date for ' + esc(empName(n.emp)) + '"></div>' +
-          '<span class="nolnote nolnote--' + sl.status + '">' + nolNote(sl) + '</span></td>';
+        return '<td class="nolcell" data-nolcell="' + n.id + ':' + i + '"><label class="nolrow"><input type="checkbox" class="nolchk" data-nolchk="' + n.id + ':' + i + '"' + (sl.submitted ? ' checked' : '') + ' aria-label="' + ord(i + 1) + ' submission received from ' + esc(empName(n.emp)) + '">' +
+          '<span class="nolnote nolnote--' + sl.status + '">' + nolNote(sl) + '</span></label></td>';
       }).join('');
       var extra = n.extra && n.extra.length ? ' <span class="badge b-muted" title="Older weekly submissions that did not fit in five: ' + esc(n.extra.map(fmt).join(', ')) + '">+' + n.extra.length + '</span>' : '';
       return '<tr><td>' + empCell(n.emp) + '</td>' + cells + '<td class="num"><b class="noldone">' + nolDone(n) + ' / 5</b>' + extra + '</td>' +
@@ -821,7 +820,7 @@
       '<button type="button" class="btn btn--sm" data-act="nol-add">Add one</button></div></div>';
     return bar + '<div class="bar"><div class="filters">' + statusSel + '<select data-f="nol.emp" aria-label="Employee">' + empOptions(ui.nol.emp, true) + '</select></div>' +
       '<div class="bar__r">' + xlsxBtn('nol') + '</div></div>' +
-      '<p class="muted small">Notes of Lesson are submitted up to five times a month. Tick the box (the due date is filled in) or type the date each one came in; the totals are counted from the ticks. The due date above each column starts from Settings (the ' + due.slice(0, 4).map(ord).join(', ') + ' of the month); type another date there to change it for this month, for everyone. ' +
+      '<p class="muted small">Notes of Lesson are submitted up to five times a month. Tick the box when a teacher has submitted: the submission date is the due date above the column. The totals are counted from the ticks. The due date above each column starts from Settings (the ' + due.slice(0, 4).map(ord).join(', ') + ' of the month); type another date there to change it for this month, for everyone. ' +
       '<b>On time</b> if by the due day, <b>late</b> if after it, <b>pending</b> before it, <b>overdue</b> once it has passed.</p>' +
       (list.length ? '<div class="table-wrap"><table class="nol"><thead><tr><th>Employee</th>' + head + '<th>Done</th><th></th></tr></thead><tbody>' + rows + '</tbody>' +
           '<tfoot><tr class="nolfoot"><td>Submitted</td>' + [0, 1, 2, 3, 4].map(function (i) { return '<td class="nolfoot__n" data-nolcol="' + i + '">' + nolColTotal(list, i) + '</td>'; }).join('') + '<td class="num nolfoot__n" data-nolall>' + nolAllTotal(list) + '</td><td></td></tr></tfoot></table></div>'
@@ -944,7 +943,7 @@
       var t = todayISO();
       return ['Notes of Lesson ' + ui.nol.month, [['Employee ID', 'Name', 'Month', '1st submitted', '2nd submitted', '3rd submitted', '4th submitted', '5th submitted', '1st due', '2nd due', '3rd due', '4th due', '5th due', 'Submitted', 'Out of', 'On time', 'Late', 'Overdue']].concat(nolList().map(function (n) {
         var e = empById(n.emp) || {}, sl = nolSlots(n, t), c = function (k) { return sl.filter(function (x) { return x.status === k; }).length; };
-        return [e.staffId, e.name, monthLabel(n.month)].concat(n.subs, sl.map(function (x) { return x.due; }), [nolDone(n), 5, c('ontime'), c('late'), c('overdue')]);
+        return [e.staffId, e.name, monthLabel(n.month)].concat(sl.map(function (x) { return x.submitted; }), sl.map(function (x) { return x.due; }), [nolDone(n), 5, c('ontime'), c('late'), c('overdue')]);
       }))];
     },
     remarks: function () {
@@ -1338,39 +1337,25 @@
   // A date typed into one of the four boxes is saved without redrawing the page, so the cursor stays put.
   var DATE_OK = /^(20\d\d|2100)-\d\d-\d\d$/;
   // Repaint one date box's colour and note from the data (used after a date or a due date changes).
-  function refreshNolCell(input) {
-    var p = input.getAttribute('data-nol').split(':'), rec = db.nol.find(function (x) { return x.id === p[0]; }), i = +p[1];
+  function refreshNolCell(td) {
+    var p = td.getAttribute('data-nolcell').split(':'), rec = db.nol.find(function (x) { return x.id === p[0]; }), i = +p[1];
     if (!rec) return;
-    var sl = nolSlot(rec, i), note = input.closest('td').querySelector('.nolnote');
-    input.className = 'nolinput nolinput--' + sl.status;
+    var sl = nolSlot(rec, i), note = td.querySelector('.nolnote');
     note.className = 'nolnote nolnote--' + sl.status; note.textContent = nolNote(sl);
-    var chk = input.parentNode.querySelector('.nolchk'); if (chk) chk.checked = !!sl.submitted;
+    td.querySelector('.nolchk').checked = !!sl.submitted;
   }
   function refreshNolTotals() {
     var list = nolList();
     Array.prototype.forEach.call(document.querySelectorAll('[data-nolcol]'), function (el) { el.textContent = nolColTotal(list, +el.getAttribute('data-nolcol')); });
     var all = document.querySelector('[data-nolall]'); if (all) all.textContent = nolAllTotal(list);
   }
-  // Tick = submitted on that column's due date (the date can be edited); untick clears the date.
+  // Tick = submitted on that column's due date; untick clears it. There is no separate submission date.
   function nolTicked(box) {
     var p = box.getAttribute('data-nolchk').split(':'), rec = db.nol.find(function (x) { return x.id === p[0]; }), i = +p[1];
     if (!rec) return;
-    rec.subs[i] = box.checked ? (nolDueOf(rec.month, i) || todayISO()) : '';   // ticked = submitted on the due date
-    var input = box.parentNode.querySelector('[data-nol]'); input.value = rec.subs[i];
-    refreshNolCell(input);
+    rec.subs[i] = box.checked ? (nolDueOf(rec.month, i) || todayISO()) : '';
+    refreshNolCell(box.closest('td'));
     var done = box.closest('tr').querySelector('.noldone'); if (done) done.textContent = nolDone(rec) + ' / 5';
-    refreshNolTotals(); commitQuiet();
-  }
-  function nolDateChanged(input) {
-    var p = input.getAttribute('data-nol').split(':'), rec = db.nol.find(function (x) { return x.id === p[0]; }), i = +p[1];
-    if (!rec) return;
-    var v = input.value;
-    if (v && !DATE_OK.test(v)) return;          // the year is still being typed
-    if ((rec.subs[i] || '') === v) return;
-    rec.subs[i] = v;
-    refreshNolCell(input);
-    var done = input.closest('tr').querySelector('.noldone');
-    if (done) done.textContent = nolDone(rec) + ' / 5';
     refreshNolTotals(); commitQuiet();
   }
   // A due date typed above a column applies to every teacher for that month. Clearing it goes back to the Settings day.
@@ -1384,14 +1369,10 @@
     var manual = nolDueIsManual(month, i);
     input.classList.toggle('is-manual', manual);
     input.title = manual ? 'Typed for this month. Clear the date to go back to the Settings day.' : 'From Settings. Type another date to change it for this month.';
-    // Everyone who was ticked on the old due date moves to the new one (dates they were given by hand stay).
+    // Everyone ticked in this column moves to the new due date, so submission date and due date stay the same.
     var after = nolDueOf(month, i);
-    if (before && after && before !== after) db.nol.forEach(function (n) { if (n.month === month && n.subs[i] === before) n.subs[i] = after; });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-nol$=":' + i + '"]'), function (el) {
-      var p = el.getAttribute('data-nol').split(':'), rec = db.nol.find(function (x) { return x.id === p[0]; });
-      if (rec) el.value = rec.subs[i] || '';
-      refreshNolCell(el);
-    });
+    if (after) db.nol.forEach(function (n) { if (n.month === month && n.subs[i]) n.subs[i] = after; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-nolcell$=":' + i + '"]'), refreshNolCell);
     Array.prototype.forEach.call(document.querySelectorAll('tr .noldone'), function (el) {
       var chk = el.closest('tr').querySelector('[data-nolchk]'), rec = chk && db.nol.find(function (x) { return x.id === chk.getAttribute('data-nolchk').split(':')[0]; });
       if (rec) el.textContent = nolDone(rec) + ' / 5';
@@ -1401,7 +1382,6 @@
   document.addEventListener('change', function (ev) {
     var t = ev.target;
     if (t.getAttribute('data-nolchk')) { nolTicked(t); return; }
-    if (t.getAttribute('data-nol')) { nolDateChanged(t); return; }
     if (t.getAttribute('data-noldue') !== null) { nolDueChanged(t); return; }
     if (t.getAttribute('data-nold') !== null) {
       var vals = Array.prototype.map.call(document.querySelectorAll('[data-nold]'), function (el) { return Math.min(31, Math.max(0, parseInt(el.value, 10) || 0)); });

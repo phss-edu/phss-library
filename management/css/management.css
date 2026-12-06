@@ -451,3 +451,6 @@ th.nolhead { vertical-align: top; }
 
 
 .nolhead__clear { margin-top: 4px; }
+
+.nolrow { cursor: pointer; }
+.nolcell .nolnote { margin: 0; }
