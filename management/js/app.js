@@ -709,7 +709,7 @@
       if (f.over) warn.push('<span class="badge b-bad" title="Goes past the yearly limit">Over limit</span>');
       return '<tr><td>' + empCell(l.emp) + '</td><td><span class="badge b-info">' + esc(l.type) + '</span> <span class="small">' + esc(typeById(l.type).name) + '</span></td>' +
         '<td class="num">' + fmt(l.from) + '</td><td class="num">' + fmt(l.to) + '</td><td class="num">' + num(Number(l.days) || 0) + '</td>' +
-        '<td class="td-wrap">' + esc(l.reason) + '</td><td class="num">' + esc(l.orderNo) + '</td><td>' + esc(l.sanctionedBy) + '</td><td>' + warn.join(' ') + '</td>' +
+        '<td>' + esc(l.sanctionedBy) + '</td><td>' + warn.join(' ') + '</td>' +
         '<td class="actions"><button type="button" class="iconbtn" data-act="leave-edit" data-arg="' + l.id + '" aria-label="Edit" title="Edit">' + ICON.edit + '</button>' +
         '<button type="button" class="iconbtn" data-act="leave-del" data-arg="' + l.id + '" aria-label="Delete" title="Delete">' + ICON.del + '</button></td></tr>';
     }).join('');
@@ -718,7 +718,7 @@
         '<select data-f="leave.year" aria-label="Leave year">' + yearOptions() + '</select></div>' +
       '<div class="bar__r">' + xlsxBtn('leaves') + '<button type="button" class="btn btn--sm btn--primary" data-act="leave-add">' + ICON.plus + '<span>Record leave</span></button></div></div>' +
       '<p class="muted small">' + plural(list.length, 'record') + ' in ' + yearLabel(ui.leave.year) + '</p>' +
-      (list.length ? '<div class="table-wrap"><table><thead><tr><th>Employee</th><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Reason</th><th>Order no.</th><th>Sanctioned by</th><th></th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+      (list.length ? '<div class="table-wrap"><table><thead><tr><th>Employee</th><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Sanctioned by</th><th></th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
         : empty('No leave recorded for this year.'));
   }
   function viewBalances() {
@@ -755,15 +755,12 @@
         '<label class="field">Days<input name="days" type="number" min="0.5" step="0.5" value="' + esc(days) + '" required></label>' +
       '</div>' +
       '<p class="hint" id="days-hint">' + (S().skipSundays ? 'Days are counted without Sundays. ' : '') + 'Change it for a half day.</p>' +
-      '<label class="field">Reason<input name="reason" value="' + esc(l.reason) + '" placeholder="e.g. Family function"></label>' +
-      '<div class="grid2f">' +
-        '<label class="field">Order number<input name="orderNo" value="' + esc(l.orderNo) + '" placeholder="e.g. Rc.No.214/2026"></label>' +
-        '<label class="field">Sanctioned by<input name="sanctionedBy" list="dl-sanction" value="' + esc(l.sanctionedBy) + '"></label>' +
-      '</div><datalist id="dl-sanction"><option value="Headmaster"><option value="Correspondent"><option value="District Educational Officer"><option value="Chief Educational Officer"></datalist>' +
+      '<label class="field">Sanctioned by<input name="sanctionedBy" list="dl-sanction" value="' + esc(l.sanctionedBy) + '"></label>' +
+      '<datalist id="dl-sanction"><option value="Headmaster"><option value="Correspondent"><option value="District Educational Officer"><option value="Chief Educational Officer"></datalist>' +
       '<div class="warnbox" id="leave-warn" hidden></div>';
   }
   function readLeave(d, id) {
-    var v = { id: id, emp: d.emp, type: d.type, from: d.from, to: d.to, days: Number(d.days), reason: (d.reason || '').trim(), orderNo: (d.orderNo || '').trim(), sanctionedBy: (d.sanctionedBy || '').trim() };
+    var v = { id: id, emp: d.emp, type: d.type, from: d.from, to: d.to, days: Number(d.days), sanctionedBy: (d.sanctionedBy || '').trim() };
     if (!v.emp) return 'Choose the employee.';
     if (!v.from || !v.to) return 'Enter both dates.';
     if (v.to < v.from) return 'The end date is before the start date.';
@@ -927,9 +924,9 @@
     },
     leaves: function () {
       var flags = leaveFlags();
-      return ['Leave ' + yearLabel(ui.leave.year), [['Employee ID', 'Name', 'Leave type', 'From', 'To', 'Days', 'Reason', 'Order number', 'Sanctioned by', 'Warning']].concat(leaveList().map(function (l) {
+      return ['Leave ' + yearLabel(ui.leave.year), [['Employee ID', 'Name', 'Leave type', 'From', 'To', 'Days', 'Sanctioned by', 'Warning']].concat(leaveList().map(function (l) {
         var e = empById(l.emp) || {}, f = flags[l.id] || {};
-        return [e.staffId, e.name, typeById(l.type).name, l.from, l.to, Number(l.days) || 0, l.reason, l.orderNo, l.sanctionedBy, [f.overlap ? 'Overlap' : '', f.over ? 'Over limit' : ''].filter(Boolean).join(', ')];
+        return [e.staffId, e.name, typeById(l.type).name, l.from, l.to, Number(l.days) || 0, l.sanctionedBy, [f.overlap ? 'Overlap' : '', f.over ? 'Over limit' : ''].filter(Boolean).join(', ')];
       }))];
     },
     balances: function () {
