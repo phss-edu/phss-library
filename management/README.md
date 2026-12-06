@@ -13,7 +13,7 @@ and the library does not link to it.
 - **Attendance**: Present, Absent, Late, Half day or On duty in one click (click again to clear), or *Mark the rest Present*.
   The **monthly register** shows every day, fills in leave from the leave records, totals each column, and prints on
   A4 landscape with signature lines.
-- **Leave**: type, dates, days (counted without Sundays; change it for a half day) and who
+- **Leave**: type, dates, days (Sundays count as working days unless you turn that off in Settings; change it for a half day) and who
   sanctioned it. *Used against limit* shows each employee's days against the yearly limits. Saving warns about
   **overlapping leave** and **going over the limit**, and those entries are flagged in the list.
 - **Notes of Lesson**: up to five submissions a month. Pick a month; each teacher has five dates, each with a **checkbox**

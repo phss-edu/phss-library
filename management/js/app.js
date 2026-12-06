@@ -93,7 +93,7 @@
           { id: 'ML', name: 'Medical Leave', limit: 0 },
           { id: 'EL', name: 'Earned Leave', limit: 0 }
         ],
-        yearStart: 1, skipSundays: true, nolDueDays: [7, 14, 21, 28, 0]
+        yearStart: 1, skipSundays: false, nolDueDays: [7, 14, 21, 28, 0]
       },
       employees: [], attendance: {}, leaves: [], nol: [], nolDue: {}, remarks: [],
       meta: { lastBackup: null, created: new Date().toISOString() }
@@ -1080,6 +1080,8 @@
     if (!d.school) d.school = b.school;
     d.employees.forEach(function (e) { if (EMP_TYPES.indexOf(e.type) < 0) e.type = 'Regular'; });   // before this field existed
     migrateNol(d);
+    // Sundays are working days at this school: switch the old default off once (it can still be turned back on in Settings).
+    if (!d.meta.sundayWork) { d.settings.skipSundays = false; d.meta.sundayWork = true; }
     // Due dates typed for a month (four per month, empty = use the Settings day).
     if (!d.nolDue || typeof d.nolDue !== 'object' || Array.isArray(d.nolDue)) d.nolDue = {};
     Object.keys(d.nolDue).forEach(function (m) {
