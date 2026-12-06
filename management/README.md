@@ -17,7 +17,7 @@ and the library does not link to it.
   sanctioned it. *Used against limit* shows each employee's days against the yearly limits. Saving warns about
   **overlapping leave** and **going over the limit**, and those entries are flagged in the list.
 - **Notes of Lesson**: up to five submissions a month. Pick a month; each teacher has five dates, each with a **checkbox**
-  (tick = received today, you can change the date; untick clears it; typing a date ticks it). Totals are counted from the
+  (tick = submitted on that column's due date, you can change the date; untick clears it; typing a date ticks it). Totals are counted from the
   ticks: *n / 5* per teacher and a *Submitted* row under each column. The due dates start from the days set in Settings
   (7th, 14th, 21st, 28th; the 5th has none, so it is optional until you type a due date for it); type a different due
   date above any column to change it for that month. **Clear all** under each column empties that column for everyone listed (it asks first). Each date is marked on time, late, pending or overdue.

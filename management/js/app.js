@@ -821,7 +821,7 @@
       '<button type="button" class="btn btn--sm" data-act="nol-add">Add one</button></div></div>';
     return bar + '<div class="bar"><div class="filters">' + statusSel + '<select data-f="nol.emp" aria-label="Employee">' + empOptions(ui.nol.emp, true) + '</select></div>' +
       '<div class="bar__r">' + xlsxBtn('nol') + '</div></div>' +
-      '<p class="muted small">Notes of Lesson are submitted up to five times a month. Tick the box (today\'s date is filled in) or type the date each one came in; the totals are counted from the ticks. The due date above each column starts from Settings (the ' + due.slice(0, 4).map(ord).join(', ') + ' of the month); type another date there to change it for this month, for everyone. ' +
+      '<p class="muted small">Notes of Lesson are submitted up to five times a month. Tick the box (the due date is filled in) or type the date each one came in; the totals are counted from the ticks. The due date above each column starts from Settings (the ' + due.slice(0, 4).map(ord).join(', ') + ' of the month); type another date there to change it for this month, for everyone. ' +
       '<b>On time</b> if by the due day, <b>late</b> if after it, <b>pending</b> before it, <b>overdue</b> once it has passed.</p>' +
       (list.length ? '<div class="table-wrap"><table class="nol"><thead><tr><th>Employee</th>' + head + '<th>Done</th><th></th></tr></thead><tbody>' + rows + '</tbody>' +
           '<tfoot><tr class="nolfoot"><td>Submitted</td>' + [0, 1, 2, 3, 4].map(function (i) { return '<td class="nolfoot__n" data-nolcol="' + i + '">' + nolColTotal(list, i) + '</td>'; }).join('') + '<td class="num nolfoot__n" data-nolall>' + nolAllTotal(list) + '</td><td></td></tr></tfoot></table></div>'
@@ -1351,11 +1351,11 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-nolcol]'), function (el) { el.textContent = nolColTotal(list, +el.getAttribute('data-nolcol')); });
     var all = document.querySelector('[data-nolall]'); if (all) all.textContent = nolAllTotal(list);
   }
-  // Tick = received today (the date can be edited); untick clears the date.
+  // Tick = submitted on that column's due date (the date can be edited); untick clears the date.
   function nolTicked(box) {
     var p = box.getAttribute('data-nolchk').split(':'), rec = db.nol.find(function (x) { return x.id === p[0]; }), i = +p[1];
     if (!rec) return;
-    rec.subs[i] = box.checked ? todayISO() : '';
+    rec.subs[i] = box.checked ? (nolDueOf(rec.month, i) || todayISO()) : '';   // ticked = submitted on the due date
     var input = box.parentNode.querySelector('[data-nol]'); input.value = rec.subs[i];
     refreshNolCell(input);
     var done = box.closest('tr').querySelector('.noldone'); if (done) done.textContent = nolDone(rec) + ' / 5';
