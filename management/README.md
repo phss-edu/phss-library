@@ -11,6 +11,8 @@ and the library does not link to it.
   submit Notes of Lesson. Filter the list by type.
   Staff who leave are marked *Left the school*, so their records are kept.
 - **Attendance**: Present, Absent, Late, Half day or On duty in one click (click again to clear), or *Mark the rest Present*.
+  *Half day* asks for **Morning or Afternoon**; *On duty* asks for the **reason** (only On duty has one). Click the small
+  label next to the name to change it. The register shows HM / HA for half days.
   The **monthly register** shows every day, fills in leave from the leave records, totals each column, and prints on
   A4 landscape with signature lines.
 - **Leave**: type, dates, days (Sundays count as working days unless you turn that off in Settings; change it for a half day) and who

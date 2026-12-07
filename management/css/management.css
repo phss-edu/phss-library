@@ -465,3 +465,8 @@ button.hdr__me { border: 0; font-family: inherit; cursor: pointer; }
 .hdr__me[data-tip]::after { content: attr(data-tip); position: absolute; top: calc(100% + 8px); right: 0; padding: 5px 10px; border-radius: 8px; background: #1A1F2B; color: #F4F1EA; font-size: 13px; font-weight: 600; white-space: nowrap; box-shadow: 0 6px 16px rgba(0,0,0,0.3); opacity: 0; pointer-events: none; transition: opacity .12s ease; z-index: 50; }
 .hdr__me:hover::after, .hdr__me:focus-visible::after { opacity: 1; }
 @media (max-width: 720px) { .hdr__me { width: 36px; height: 36px; } }
+
+.attdetail { display: inline-block; margin-left: 4px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.attdetail:hover { border-color: var(--primary); }
+.attdetail--missing { border-color: var(--danger); color: var(--danger); }
+#part-field[hidden] { display: none; }

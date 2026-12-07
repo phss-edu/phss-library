@@ -12,6 +12,7 @@
     { id: 'OD', name: 'On duty', cls: 'st-od' }
   ];
   var STATUS_BY = {}; STATUS.forEach(function (s) { STATUS_BY[s.id] = s; });
+  var PART = { M: 'Morning', A: 'Afternoon' };
   var NOL_LOOK = {
     ontime: { name: 'On time', cls: 'b-ok' }, late: { name: 'Late', cls: 'b-warn' },
     pending: { name: 'Pending', cls: 'b-info' }, optional: { name: 'Optional', cls: 'b-muted' }, overdue: { name: 'Overdue', cls: 'b-bad' }
@@ -95,7 +96,7 @@
         ],
         yearStart: 1, skipSundays: false, nolDueDays: [7, 14, 21, 28, 0]
       },
-      employees: [], attendance: {}, leaves: [], nol: [], nolDue: {}, remarks: [],
+      employees: [], attendance: {}, attInfo: {}, leaves: [], nol: [], nolDue: {}, remarks: [],
       meta: { lastBackup: null, created: new Date().toISOString() }
     };
   }
@@ -626,7 +627,9 @@
         return '<button type="button" class="stbtn st-lv" data-act="mark-leave" data-arg="' + e.id + ':' + esc(t.id) + '" aria-pressed="' + !!(lv && lv.type === t.id) + '" title="' + esc(t.name) + '" aria-label="' + esc(t.name) + ' for ' + esc(e.name) + '">' + esc(t.id) + '</button>';
       }).join('');
       return '<tr' + (cur || lv ? '' : ' class="unmarked"') + '><td class="num">' + (sno(e) || esc(e.staffId)) + '</td><td><span class="who"><b>' + esc(e.name) + '</b><span class="muted">' + esc(e.designation) + '</span></span>' +
-        (lv ? ' <span class="badge b-info" title="' + esc(typeById(lv.type).name) + '">On ' + esc(lv.type) + '</span>' : '') + '</td>' +
+        (lv ? ' <span class="badge b-info" title="' + esc(typeById(lv.type).name) + '">On ' + esc(lv.type) + '</span>' : '') +
+        ((cur === 'H' || cur === 'OD') ? ' <button type="button" class="attdetail' + (infoText(cur, infoOf(date, e.id)) ? '' : ' attdetail--missing') + '" data-act="att-detail" data-arg="' + e.id + '" title="Change">' +
+          (esc(infoText(cur, infoOf(date, e.id))) || (cur === 'H' ? 'Morning or afternoon?' : 'Add the reason')) + '</button>' : '') + '</td>' +
         '<td><div class="stline"><div class="stgroup" role="group" aria-label="Attendance for ' + esc(e.name) + '">' + btns + '</div>' +
         (leaveBtns ? '<div class="stgroup stgroup--leave" role="group" aria-label="Leave for ' + esc(e.name) + '">' + leaveBtns + '</div>' : '') + '</div></td></tr>';
     }).join('');
@@ -651,7 +654,7 @@
       var cells = [], tot = { P: 0, A: 0, L: 0, H: 0, OD: 0, LV: 0 };
       for (var d = 1; d <= n; d++) {
         var date = ym + '-' + p2(d), m = db.attendance[date] && db.attendance[date][e.id], code = '', kind = '';
-        if (m) { code = m; kind = STATUS_BY[m].cls; tot[m]++; }
+        if (m) { code = m === 'H' ? 'H' + (((infoOf(date, e.id) || {}).part) || '') : m; kind = STATUS_BY[m].cls; tot[m]++; }
         else { var lv = leaveFor(e.id, date); if (lv && !(S().skipSundays && dow(date) === 0)) { code = lv.type; kind = 'st-lv'; tot.LV++; } }
         cells.push({ code: code, kind: kind, sun: dow(date) === 0 });
       }
@@ -669,7 +672,7 @@
         r.cells.map(function (c) { return '<td class="num ' + c.kind + (c.sun ? ' sun' : '') + '">' + esc(c.code) + '</td>'; }).join('') +
         ['P', 'A', 'L', 'H', 'OD', 'LV'].map(function (k) { return '<td class="tot num">' + (r.tot[k] || '') + '</td>'; }).join('') + '</tr>';
     }).join('');
-    var legend = STATUS.map(function (s) { return '<b>' + s.id + '</b> ' + s.name; }).join(' · ') + ' · <b>CL, ML…</b> on leave (from leave records) · shaded columns are Sundays';
+    var legend = STATUS.map(function (s) { return '<b>' + s.id + '</b> ' + s.name; }).join(' · ') + ' · <b>HM / HA</b> half day morning / afternoon · <b>CL, ML…</b> on leave (from leave records) · shaded columns are Sundays';
     return '<div class="bar"><div class="datepick">' +
         '<button type="button" class="iconbtn" data-act="att-month" data-arg="-1" aria-label="Previous month">' + ICON.prev + '</button>' +
         '<input type="month" data-f="att.month" value="' + ym + '" aria-label="Month">' +
@@ -710,7 +713,7 @@
       if (f.overlap) warn.push('<span class="badge b-bad" title="Overlaps another leave of the same employee">Overlap</span>');
       if (f.over) warn.push('<span class="badge b-bad" title="Goes past the yearly limit">Over limit</span>');
       return '<tr><td>' + empCell(l.emp) + '</td><td><span class="badge b-info">' + esc(l.type) + '</span> <span class="small">' + esc(typeById(l.type).name) + '</span></td>' +
-        '<td class="num">' + fmt(l.from) + '</td><td class="num">' + fmt(l.to) + '</td><td class="num">' + num(Number(l.days) || 0) + '</td>' +
+        '<td class="num">' + fmt(l.from) + '</td><td class="num">' + fmt(l.to) + '</td><td class="num">' + num(Number(l.days) || 0) + (l.part ? ' <span class="small muted">' + PART[l.part] + '</span>' : '') + '</td>' +
         '<td>' + esc(l.sanctionedBy) + '</td><td>' + warn.join(' ') + '</td>' +
         '<td class="actions"><button type="button" class="iconbtn" data-act="leave-edit" data-arg="' + l.id + '" aria-label="Edit" title="Edit">' + ICON.edit + '</button>' +
         '<button type="button" class="iconbtn" data-act="leave-del" data-arg="' + l.id + '" aria-label="Delete" title="Delete">' + ICON.del + '</button></td></tr>';
@@ -757,6 +760,7 @@
         '<label class="field">Days<input name="days" type="number" min="0.5" step="0.5" value="' + esc(days) + '" required></label>' +
       '</div>' +
       '<p class="hint" id="days-hint">' + (S().skipSundays ? 'Days are counted without Sundays. ' : '') + 'Change it for a half day.</p>' +
+      '<label class="field" id="part-field"' + (days < 1 ? '' : ' hidden') + '>Half day is<select name="part"><option value="">Choose…</option><option value="M"' + (l.part === 'M' ? ' selected' : '') + '>Morning</option><option value="A"' + (l.part === 'A' ? ' selected' : '') + '>Afternoon</option></select></label>' +
       '<label class="field">Sanctioned by<input name="sanctionedBy" list="dl-sanction" value="' + esc(l.sanctionedBy) + '"></label>' +
       '<datalist id="dl-sanction"><option value="Headmaster"><option value="Correspondent"><option value="District Educational Officer"><option value="Chief Educational Officer"></datalist>' +
       '<div class="warnbox" id="leave-warn" hidden></div>';
@@ -767,6 +771,8 @@
     if (!v.from || !v.to) return 'Enter both dates.';
     if (v.to < v.from) return 'The end date is before the start date.';
     if (!(v.days > 0)) return 'Enter the number of days.';
+    v.part = v.days < 1 ? (d.part || '') : '';
+    if (v.days < 1 && !v.part) return 'Choose Morning or Afternoon for a half day.';
     return v;
   }
   function showLeaveWarnings(form, id) {
@@ -902,6 +908,11 @@
   }
 
   /* ---------- Excel downloads ---------- */
+  function infoOf(date, emp) { var d = db.attInfo && db.attInfo[date]; return (d && d[emp]) || null; }
+  function setInfo(date, emp, info) { var m = db.attInfo[date] || (db.attInfo[date] = {}); m[emp] = info; }
+  function clearInfo(date, emp) { var m = db.attInfo && db.attInfo[date]; if (m) { delete m[emp]; if (!Object.keys(m).length) delete db.attInfo[date]; } }
+  // What a mark needs besides its code: Morning/Afternoon for a half day, the reason for on duty.
+  function infoText(code, info) { return !info ? '' : code === 'H' ? (PART[info.part] || '') : code === 'OD' ? (info.reason || '') : ''; }
   function statusName(id) { return STATUS_BY[id] ? STATUS_BY[id].name : ''; }
   var XL = {
     employees: function () {
@@ -911,9 +922,9 @@
     },
     'att-day': function () {
       var d = ui.att.date, m = db.attendance[d] || {};
-      return ['Attendance ' + d, [['Date', 'S.No.', 'Employee ID', 'Name', 'Designation', 'Attendance', 'On leave']].concat(working().map(function (e) {
+      return ['Attendance ' + d, [['Date', 'S.No.', 'Employee ID', 'Name', 'Designation', 'Attendance', 'Detail', 'On leave']].concat(working().map(function (e) {
         var lv = leaveFor(e.id, d);
-        return [d, e.serial > 0 ? e.serial : '', e.staffId, e.name, e.designation, statusName(m[e.id]) || (lv ? typeById(lv.type).name : 'Not marked'), lv ? typeById(lv.type).name : ''];
+        return [d, e.serial > 0 ? e.serial : '', e.staffId, e.name, e.designation, statusName(m[e.id]) || (lv ? typeById(lv.type).name : 'Not marked'), infoText(m[e.id], infoOf(d, e.id)), lv ? typeById(lv.type).name : ''];
       }))];
     },
     'att-month': function () {
@@ -926,9 +937,9 @@
     },
     leaves: function () {
       var flags = leaveFlags();
-      return ['Leave ' + yearLabel(ui.leave.year), [['Employee ID', 'Name', 'Leave type', 'From', 'To', 'Days', 'Sanctioned by', 'Warning']].concat(leaveList().map(function (l) {
+      return ['Leave ' + yearLabel(ui.leave.year), [['Employee ID', 'Name', 'Leave type', 'From', 'To', 'Days', 'Part of day', 'Sanctioned by', 'Warning']].concat(leaveList().map(function (l) {
         var e = empById(l.emp) || {}, f = flags[l.id] || {};
-        return [e.staffId, e.name, typeById(l.type).name, l.from, l.to, Number(l.days) || 0, l.sanctionedBy, [f.overlap ? 'Overlap' : '', f.over ? 'Over limit' : ''].filter(Boolean).join(', ')];
+        return [e.staffId, e.name, typeById(l.type).name, l.from, l.to, Number(l.days) || 0, PART[l.part] || '', l.sanctionedBy, [f.overlap ? 'Overlap' : '', f.over ? 'Over limit' : ''].filter(Boolean).join(', ')];
       }))];
     },
     balances: function () {
@@ -1079,6 +1090,7 @@
     d.meta = Object.assign({}, b.meta, d.meta || {});
     ['employees', 'leaves', 'nol', 'remarks'].forEach(function (k) { if (!Array.isArray(d[k])) d[k] = []; });
     if (!d.attendance || typeof d.attendance !== 'object') d.attendance = {};
+    if (!d.attInfo || typeof d.attInfo !== 'object' || Array.isArray(d.attInfo)) d.attInfo = {};   // half day: morning or afternoon; on duty: the reason
     if (!d.school) d.school = b.school;
     d.employees.forEach(function (e) { if (EMP_TYPES.indexOf(e.type) < 0) e.type = 'Regular'; });   // before this field existed
     migrateNol(d);
@@ -1095,6 +1107,22 @@
   }
 
   /* ---------- actions ---------- */
+  // Half day: ask for Morning or Afternoon. On duty: ask for the reason (only On duty has one).
+  function attDetailModal(emp, date, code, cur, done) {
+    var name = esc(empName(emp)), body, read;
+    if (code === 'H') {
+      body = '<p class="muted" style="margin:0">' + name + ' · ' + fmt(date) + '</p><div class="field"><span>Which half of the day was worked?</span>' +
+        ['M', 'A'].map(function (k) { return '<label class="check"><input type="radio" name="part" value="' + k + '"' + (cur && cur.part === k ? ' checked' : '') + '> ' + PART[k] + '</label>'; }).join('') + '</div>';
+      read = function (d) { if (!d.part) return 'Choose Morning or Afternoon.'; return { part: d.part }; };
+    } else {
+      body = '<p class="muted" style="margin:0">' + name + ' · ' + fmt(date) + '</p><label class="field">Reason for on duty<input name="reason" value="' + esc(cur ? cur.reason : '') + '" placeholder="e.g. Training at the DEO office" required></label>';
+      read = function (d) { var t = (d.reason || '').trim(); if (!t) return 'Write the reason for on duty.'; return { reason: t }; };
+    }
+    modal(code === 'H' ? 'Half day' : 'On duty', body, function (d) {
+      var v = read(d); if (typeof v === 'string') return v;
+      closeModal(); done(v);
+    });
+  }
   var ACT = {
     go: function (p) { ui.page = p; ui.q = ''; render(); },
     lock: function () { lock(''); },
@@ -1145,7 +1173,7 @@
           db.leaves = db.leaves.filter(function (x) { return x.emp !== id; });
           db.nol = db.nol.filter(function (x) { return x.emp !== id; });
           db.remarks = db.remarks.filter(function (x) { return x.emp !== id; });
-          Object.keys(db.attendance).forEach(function (d) { delete db.attendance[d][id]; });
+          Object.keys(db.attendance).forEach(function (d) { delete db.attendance[d][id]; clearInfo(d, id); });
           closeModal(); commit('Deleted ' + e.name);
         });
     },
@@ -1158,14 +1186,27 @@
       ui.att.month = y + '-' + p2(m); render();
     },
     mark: function (arg) {
-      var p = arg.split(':'), d = ui.att.date;
+      var p = arg.split(':'), d = ui.att.date, emp = p[0], code = p[1];
       // Choosing Present, Absent… replaces a one-day leave that was marked from this page.
-      var al = attLeave(p[0], d);
-      if (al) db.leaves = db.leaves.filter(function (x) { return x !== al; });
-      var day = db.attendance[d] || (db.attendance[d] = {});
-      if (day[p[0]] === p[1]) delete day[p[0]]; else day[p[0]] = p[1];
-      if (!Object.keys(day).length) delete db.attendance[d];
-      commit();
+      var al = attLeave(emp, d);
+      var day = db.attendance[d] || {};
+      var finish = function (info) {
+        if (al) db.leaves = db.leaves.filter(function (x) { return x !== al; });
+        var dd = db.attendance[d] || (db.attendance[d] = {});
+        dd[emp] = code; clearInfo(d, emp); if (info) setInfo(d, emp, info);
+        commit();
+      };
+      if (day[emp] === code) {                                   // click again to clear
+        delete day[emp]; clearInfo(d, emp);
+        if (!Object.keys(day).length) delete db.attendance[d];
+        commit(); return;
+      }
+      if (code === 'H' || code === 'OD') attDetailModal(emp, d, code, null, finish);
+      else finish(null);
+    },
+    'att-detail': function (emp) {
+      var d = ui.att.date, code = (db.attendance[d] || {})[emp];
+      if (code === 'H' || code === 'OD') attDetailModal(emp, d, code, infoOf(d, emp), function (info) { setInfo(d, emp, info); commit(); });
     },
     'mark-leave': function (arg) {
       var p = arg.split(':'), empId = p[0], typeId = p.slice(1).join(':'), d = ui.att.date, e = empById(empId);
@@ -1185,7 +1226,7 @@
         L = { id: uid(), emp: empId, type: typeId, from: d, to: d, days: n, reason: 'Marked in attendance', orderNo: '', sanctionedBy: '', created: new Date().toISOString(), src: 'att' };
         db.leaves.push(L);
         var day = db.attendance[d];
-        if (day) { delete day[empId]; if (!Object.keys(day).length) delete db.attendance[d]; }
+        if (day) { delete day[empId]; clearInfo(d, empId); if (!Object.keys(day).length) delete db.attendance[d]; }
       }
       commit();
       var probs = leaveProblems(L);
@@ -1320,6 +1361,7 @@
             if (n === 'from' && form.to.value < form.from.value) form.to.value = form.from.value;
             form.days.value = countDays(form.from.value, form.to.value) || '';
           }
+          var pf = form.querySelector('#part-field'); if (pf) pf.hidden = !(form.days.value !== '' && Number(form.days.value) < 1);
           form.removeAttribute('data-ack');
           form.querySelector('button[type=submit]').textContent = 'Save';
           showLeaveWarnings(form, id);
