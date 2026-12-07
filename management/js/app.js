@@ -92,7 +92,8 @@
           { id: 'CL', name: 'Casual Leave', limit: 12 },
           { id: 'RH', name: 'Restricted Holiday', limit: 3 },
           { id: 'ML', name: 'Medical Leave', limit: 0 },
-          { id: 'EL', name: 'Earned Leave', limit: 0 }
+          { id: 'EL', name: 'Earned Leave', limit: 0 },
+          { id: 'OD', name: 'On Duty', limit: 0 }
         ],
         yearStart: 1, skipSundays: false, nolDueDays: [7, 14, 21, 28, 0]
       },
@@ -111,6 +112,8 @@
     return String(a.staffId).localeCompare(String(b.staffId), undefined, { numeric: true }) || a.name.localeCompare(b.name);
   }
   function sno(e) { return e && e.serial > 0 ? String(e.serial) : ''; }
+  // On Duty is the only leave type that asks for a reason.
+  function isOnDuty(id) { var t = typeById(id); return /^od$/i.test(t.id) || /on\s*duty/i.test(t.name); }
   function typeById(id) { return S().leaveTypes.find(function (t) { return t.id === id; }) || { id: id, name: id, limit: 0 }; }
 
   /* ---------- leave rules ---------- */
@@ -712,7 +715,7 @@
       var f = flags[l.id] || {}, warn = [];
       if (f.overlap) warn.push('<span class="badge b-bad" title="Overlaps another leave of the same employee">Overlap</span>');
       if (f.over) warn.push('<span class="badge b-bad" title="Goes past the yearly limit">Over limit</span>');
-      return '<tr><td>' + empCell(l.emp) + '</td><td><span class="badge b-info">' + esc(l.type) + '</span> <span class="small">' + esc(typeById(l.type).name) + '</span></td>' +
+      return '<tr><td>' + empCell(l.emp) + '</td><td><span class="badge b-info">' + esc(l.type) + '</span> <span class="small">' + esc(typeById(l.type).name) + '</span>' + (isOnDuty(l.type) ? '<br><span class="small muted">' + (esc(l.reason) || 'No reason written') + '</span>' : '') + '</td>' +
         '<td class="num">' + fmt(l.from) + '</td><td class="num">' + fmt(l.to) + '</td><td class="num">' + num(Number(l.days) || 0) + (l.part ? ' <span class="small muted">' + PART[l.part] + '</span>' : '') + '</td>' +
         '<td>' + esc(l.sanctionedBy) + '</td><td>' + warn.join(' ') + '</td>' +
         '<td class="actions"><button type="button" class="iconbtn" data-act="leave-edit" data-arg="' + l.id + '" aria-label="Edit" title="Edit">' + ICON.edit + '</button>' +
@@ -760,6 +763,7 @@
         '<label class="field">Days<input name="days" type="number" min="0.5" step="0.5" value="' + esc(days) + '" required></label>' +
       '</div>' +
       '<p class="hint" id="days-hint">' + (S().skipSundays ? 'Days are counted without Sundays. ' : '') + 'Change it for a half day.</p>' +
+      '<label class="field" id="reason-field"' + (isOnDuty(l.type || S().leaveTypes[0].id) ? '' : ' hidden') + '>Reason for on duty<input name="reason" value="' + esc(l.reason || '') + '" placeholder="e.g. Training at the DEO office"></label>' +
       '<label class="field" id="part-field"' + (days < 1 ? '' : ' hidden') + '>Half day is<select name="part"><option value="">Choose…</option><option value="M"' + (l.part === 'M' ? ' selected' : '') + '>Morning</option><option value="A"' + (l.part === 'A' ? ' selected' : '') + '>Afternoon</option></select></label>' +
       '<label class="field">Sanctioned by<input name="sanctionedBy" list="dl-sanction" value="' + esc(l.sanctionedBy) + '"></label>' +
       '<datalist id="dl-sanction"><option value="Headmaster"><option value="Correspondent"><option value="District Educational Officer"><option value="Chief Educational Officer"></datalist>' +
@@ -771,6 +775,8 @@
     if (!v.from || !v.to) return 'Enter both dates.';
     if (v.to < v.from) return 'The end date is before the start date.';
     if (!(v.days > 0)) return 'Enter the number of days.';
+    v.reason = isOnDuty(v.type) ? (d.reason || '').trim() : '';
+    if (isOnDuty(v.type) && !v.reason) return 'Write the reason for on duty.';
     v.part = v.days < 1 ? (d.part || '') : '';
     if (v.days < 1 && !v.part) return 'Choose Morning or Afternoon for a half day.';
     return v;
@@ -937,9 +943,9 @@
     },
     leaves: function () {
       var flags = leaveFlags();
-      return ['Leave ' + yearLabel(ui.leave.year), [['Employee ID', 'Name', 'Leave type', 'From', 'To', 'Days', 'Part of day', 'Sanctioned by', 'Warning']].concat(leaveList().map(function (l) {
+      return ['Leave ' + yearLabel(ui.leave.year), [['Employee ID', 'Name', 'Leave type', 'From', 'To', 'Days', 'Part of day', 'Reason (on duty)', 'Sanctioned by', 'Warning']].concat(leaveList().map(function (l) {
         var e = empById(l.emp) || {}, f = flags[l.id] || {};
-        return [e.staffId, e.name, typeById(l.type).name, l.from, l.to, Number(l.days) || 0, PART[l.part] || '', l.sanctionedBy, [f.overlap ? 'Overlap' : '', f.over ? 'Over limit' : ''].filter(Boolean).join(', ')];
+        return [e.staffId, e.name, typeById(l.type).name, l.from, l.to, Number(l.days) || 0, PART[l.part] || '', isOnDuty(l.type) ? (l.reason || '') : '', l.sanctionedBy, [f.overlap ? 'Overlap' : '', f.over ? 'Over limit' : ''].filter(Boolean).join(', ')];
       }))];
     },
     balances: function () {
@@ -1094,6 +1100,10 @@
     if (!d.school) d.school = b.school;
     d.employees.forEach(function (e) { if (EMP_TYPES.indexOf(e.type) < 0) e.type = 'Regular'; });   // before this field existed
     migrateNol(d);
+    if (!d.meta.odType) {                    // On Duty joins the leave types once (Settings can rename or delete it)
+      if (!d.settings.leaveTypes.some(function (t) { return t.id === 'OD' || /on\s*duty/i.test(t.name); })) d.settings.leaveTypes.push({ id: 'OD', name: 'On Duty', limit: 0 });
+      d.meta.odType = true;
+    }
     // Sundays are working days at this school: switch the old default off once (it can still be turned back on in Settings).
     if (!d.meta.sundayWork) { d.settings.skipSundays = false; d.meta.sundayWork = true; }
     // Due dates typed for a month (four per month, empty = use the Settings day).
@@ -1223,12 +1233,13 @@
       } else {
         var n = countDays(d, d);
         if (!n) { toast('Sundays are not counted as leave days (see Settings).', true); return; }
-        L = { id: uid(), emp: empId, type: typeId, from: d, to: d, days: n, reason: 'Marked in attendance', orderNo: '', sanctionedBy: '', created: new Date().toISOString(), src: 'att' };
+        L = { id: uid(), emp: empId, type: typeId, from: d, to: d, days: n, reason: '', sanctionedBy: '', created: new Date().toISOString(), src: 'att' };
         db.leaves.push(L);
         var day = db.attendance[d];
         if (day) { delete day[empId]; clearInfo(d, empId); if (!Object.keys(day).length) delete db.attendance[d]; }
       }
       commit();
+      if (isOnDuty(typeId) && !L.reason) attDetailModal(empId, d, 'OD', null, function (info) { L.reason = info.reason; commit(); });
       var probs = leaveProblems(L);
       if (probs.length) toast(e.name + ': ' + probs[0], true);
     },
@@ -1361,12 +1372,13 @@
             if (n === 'from' && form.to.value < form.from.value) form.to.value = form.from.value;
             form.days.value = countDays(form.from.value, form.to.value) || '';
           }
+          var rf = form.querySelector('#reason-field'); if (rf) rf.hidden = !isOnDuty(form.type.value);
           var pf = form.querySelector('#part-field'); if (pf) pf.hidden = !(form.days.value !== '' && Number(form.days.value) < 1);
           form.removeAttribute('data-ack');
           form.querySelector('button[type=submit]').textContent = 'Save';
           showLeaveWarnings(form, id);
         });
-        form.addEventListener('change', function () { showLeaveWarnings(form, id); });
+        form.addEventListener('change', function () { var rf = form.querySelector('#reason-field'); if (rf) rf.hidden = !isOnDuty(form.type.value); showLeaveWarnings(form, id); });
         showLeaveWarnings(form, id);
       }
     });

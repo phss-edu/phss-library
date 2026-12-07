@@ -15,7 +15,7 @@ and the library does not link to it.
   label next to the name to change it. The register shows HM / HA for half days.
   The **monthly register** shows every day, fills in leave from the leave records, totals each column, and prints on
   A4 landscape with signature lines.
-- **Leave**: type, dates, days (Sundays count as working days unless you turn that off in Settings; change it for a half day) and who
+- **Leave**: type (including **On Duty**, the only one that asks for a reason), dates, days (Sundays count as working days unless you turn that off in Settings; change it for a half day) and who
   sanctioned it. *Used against limit* shows each employee's days against the yearly limits. Saving warns about
   **overlapping leave** and **going over the limit**, and those entries are flagged in the list.
 - **Notes of Lesson**: up to five submissions a month. Pick a month; each teacher has five **checkboxes**. Tick when the

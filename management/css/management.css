@@ -469,4 +469,4 @@ button.hdr__me { border: 0; font-family: inherit; cursor: pointer; }
 .attdetail { display: inline-block; margin-left: 4px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 .attdetail:hover { border-color: var(--primary); }
 .attdetail--missing { border-color: var(--danger); color: var(--danger); }
-#part-field[hidden] { display: none; }
+#part-field[hidden], #reason-field[hidden] { display: none; }
