@@ -2,9 +2,9 @@
   "name": "PHSS — Library and Staff Records",
   "short_name": "PHSS",
   "description": "Pallapatti Higher Secondary School: library and staff records.",
-  "id": "/phss-library/app/",
-  "start_url": "/phss-library/app/",
-  "scope": "/phss-library/",
+  "id": "app/",
+  "start_url": "app/",
+  "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#13213F",
@@ -17,7 +17,7 @@
     { "src": "app/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Library", "url": "/phss-library/", "icons": [{ "src": "app/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Staff Records", "url": "/phss-library/management/", "icons": [{ "src": "app/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Library", "url": "./", "icons": [{ "src": "app/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Staff Records", "url": "management/", "icons": [{ "src": "app/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

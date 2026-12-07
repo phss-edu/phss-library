@@ -86,3 +86,12 @@ Developed by **ACS DEVELOPMENT**
 
 After editing `css/styles.css` or any file in `js/`, raise the `?v=` number on their links in `index.html`
 (for example `?v=3` → `?v=4`) so browsers load the new files instead of cached ones.
+
+
+## Web address
+
+The site is published with GitHub Pages at **https://phss-school.in/** (the `CNAME` file holds the domain; the DNS records
+are at the registrar). Staff Records is at `/management/` and the app home at `/app/`. The old
+`phss-edu.github.io/phss-library/` address redirects here.
+`.github/workflows/keep-supabase-awake.yml` pings the database every three days so the free Supabase project never pauses.
+Leave `emailDomain` in `js/config.js` as it is: changing it would stop existing usernames signing in.
