@@ -1100,6 +1100,16 @@
     if (!d.school) d.school = b.school;
     d.employees.forEach(function (e) { if (EMP_TYPES.indexOf(e.type) < 0) e.type = 'Regular'; });   // before this field existed
     migrateNol(d);
+    if (!d.meta.leaveYearMoved) {            // once: leave dated before the current leave year is moved into it (the first day of the year)
+      var ys = d.settings.yearStart || 1, yearOf = function (x) { var y = +x.slice(0, 4), m = +x.slice(5, 7); return m >= ys ? y : y - 1; };
+      var cur = yearOf(todayISO()), start = cur + '-' + p2(ys) + '-01';
+      d.leaves.forEach(function (l) {
+        if (!l.from || !l.to || yearOf(l.from) >= cur) return;
+        var span = Math.max(0, diffDays(l.from, l.to));
+        l.movedFrom = l.from; l.from = start; l.to = addDays(start, span);
+      });
+      d.meta.leaveYearMoved = true;
+    }
     if (!d.meta.odType) {                    // On Duty joins the leave types once (Settings can rename or delete it)
       if (!d.settings.leaveTypes.some(function (t) { return t.id === 'OD' || /on\s*duty/i.test(t.name); })) d.settings.leaveTypes.push({ id: 'OD', name: 'On Duty', limit: 0 });
       d.meta.odType = true;
