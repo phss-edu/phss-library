@@ -112,6 +112,11 @@
     return String(a.staffId).localeCompare(String(b.staffId), undefined, { numeric: true }) || a.name.localeCompare(b.name);
   }
   function sno(e) { return e && e.serial > 0 ? String(e.serial) : ''; }
+  // The page version (from the script address), so it is easy to tell whether a phone or computer has the newest copy.
+  function buildLabel() {
+    var el = document.querySelector('script[src*="js/app.js"]'), m = el && /[?&]v=(\d+)/.exec(el.getAttribute('src') || '');
+    return 'version ' + (m ? m[1] : '?');
+  }
   // On Duty is the only leave type that asks for a reason.
   function isOnDuty(id) { var t = typeById(id); return /^od$/i.test(t.id) || /on\s*duty/i.test(t.name); }
   function typeById(id) { return S().leaveTypes.find(function (t) { return t.id === id; }) || { id: id, name: id, limit: 0 }; }
@@ -438,7 +443,7 @@
         '<div class="pagehead"><h2 class="serif">' + page.name + '</h2><span class="muted">' + DAYS[dow(todayISO())] + ', ' + fmt(todayISO()) + '</span></div>' +
         views[ui.page]() +
       '</main></div>' +
-      '<footer class="ftr"><div class="wrap"><span>PHSS Staff Records · Management only</span><span class="credit">Developed by <strong>ACS DEVELOPMENT</strong></span></div></footer>' +
+      '<footer class="ftr"><div class="wrap"><span>PHSS Staff Records · Management only · ' + buildLabel() + '</span><span class="credit">Developed by <strong>ACS DEVELOPMENT</strong></span></div></footer>' +
     '</div>';
   }
 
