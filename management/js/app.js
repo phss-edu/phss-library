@@ -123,6 +123,19 @@
 
   /* ---------- leave rules ---------- */
   function leaveYearOf(s) { var y = +s.slice(0, 4), m = +s.slice(5, 7); return m >= S().yearStart ? y : y - 1; }
+  /* ---------- Academic year lock ----------
+     Only the current academic year (2026-27 now) can be written to, and nothing before 2026-27 is offered anywhere.
+     Older records stay in the saved data, backups and Excel files; they are just not selectable or editable. */
+  var FIRST_YEAR = 2026;
+  function activeYear() { return Math.max(FIRST_YEAR, leaveYearOf(todayISO())); }
+  function activeFrom() { return yearStartISO(activeYear()); }
+  function activeTo() { return addDays(yearStartISO(activeYear() + 1), -1); }
+  function viewFrom() { return yearStartISO(FIRST_YEAR); }
+  function inActive(date) { return !!date && date >= activeFrom() && date <= activeTo(); }
+  function inActiveMonth(ym) { return inActive(ym + '-01'); }
+  function clampDate(d) { var lo = viewFrom(), hi = activeTo(); return !d ? lo : d < lo ? lo : d > hi ? hi : d; }
+  function clampMonth(ym) { return clampDate(ym + '-01').slice(0, 7); }
+  function outsideYearMsg() { return 'Only the ' + yearLabel(activeYear()) + ' academic year can be used (' + fmt(activeFrom()) + ' to ' + fmt(activeTo()) + ').'; }
   function yearStartISO(y) { return y + '-' + p2(S().yearStart) + '-01'; }
   function yearLabel(y) { return S().yearStart === 1 ? String(y) : y + '–' + String(y + 1).slice(2); }
   function countDays(from, to) {
@@ -472,7 +485,7 @@
     var upcoming = db.leaves.filter(function (l) { return l.from > t && l.from <= soon && empById(l.emp); }).sort(function (a, b) { return a.from < b.from ? -1 : 1; });
     var overdue = [];
     db.nol.forEach(function (n) {
-      if (!empById(n.emp)) return;
+      if (!empById(n.emp) || n.month < viewFrom().slice(0, 7)) return;
       var miss = nolSlots(n, t).filter(function (x) { return x.status === 'overdue'; });
       if (miss.length) overdue.push({ emp: n.emp, month: n.month, count: miss.length, oldest: miss[0].due, days: miss[0].days });
     });
@@ -612,13 +625,14 @@
     return tabs + (ui.att.tab === 'day' ? viewAttDay() : viewAttMonth());
   }
   function viewAttDay() {
+    ui.att.date = clampDate(ui.att.date);
     var date = ui.att.date, marks = db.attendance[date] || {}, staff = working();
     var counts = {}, unmarked = 0; STATUS.forEach(function (s) { counts[s.id] = 0; });
     var onLeaveN = 0;
     staff.forEach(function (e) { if (marks[e.id]) counts[marks[e.id]]++; else if (leaveFor(e.id, date)) onLeaveN++; else unmarked++; });
     var picker = '<div class="datepick">' +
       '<button type="button" class="iconbtn" data-act="att-day" data-arg="-1" aria-label="Previous day">' + ICON.prev + '</button>' +
-      '<input id="att-date" type="date" data-f="att.date" value="' + date + '" aria-label="Date">' +
+      '<input id="att-date" type="date" data-f="att.date" value="' + date + '" min="' + viewFrom() + '" max="' + activeTo() + '" aria-label="Date">' +
       '<button type="button" class="iconbtn" data-act="att-day" data-arg="1" aria-label="Next day">' + ICON.next + '</button>' +
       (date !== todayISO() ? '<button type="button" class="btn btn--sm" data-act="att-day" data-arg="0">Today</button>' : '') +
       '<span class="muted">' + DAYS[dow(date)] + '</span></div>';
@@ -671,6 +685,7 @@
     return { n: n, first: first, last: last, rows: rows };
   }
   function viewAttMonth() {
+    ui.att.month = clampMonth(ui.att.month);
     var ym = ui.att.month, R = registerData(ym);
     var head = '<tr><th class="reg__sno">S.No.</th><th class="reg__name">Employee</th>';
     for (var d = 1; d <= R.n; d++) { var ds = ym + '-' + p2(d); head += '<th class="num' + (dow(ds) === 0 ? ' sun' : '') + '" title="' + DAYS[dow(ds)] + '">' + d + '<span class="reg__dow">' + DAYS[dow(ds)][0] + '</span></th>'; }
@@ -683,7 +698,7 @@
     var legend = STATUS.map(function (s) { return '<b>' + s.id + '</b> ' + s.name; }).join(' · ') + ' · <b>HM / HA</b> half day morning / afternoon · <b>CL, ML…</b> on leave (from leave records) · shaded columns are Sundays';
     return '<div class="bar"><div class="datepick">' +
         '<button type="button" class="iconbtn" data-act="att-month" data-arg="-1" aria-label="Previous month">' + ICON.prev + '</button>' +
-        '<input type="month" data-f="att.month" value="' + ym + '" aria-label="Month">' +
+        '<input type="month" data-f="att.month" value="' + ym + '" min="' + viewFrom().slice(0, 7) + '" max="' + activeTo().slice(0, 7) + '" aria-label="Month">' +
         '<button type="button" class="iconbtn" data-act="att-month" data-arg="1" aria-label="Next month">' + ICON.next + '</button></div>' +
       '<div class="bar__r">' + xlsxBtn('att-month') + '<button type="button" class="btn btn--sm btn--primary" data-act="print">' + ICON.print + '<span>Print</span></button></div></div>' +
       '<div class="register">' +
@@ -696,15 +711,14 @@
 
   /* ---------- Leave ---------- */
   function viewLeave() {
-    if (ui.leave.year === null) ui.leave.year = leaveYearOf(todayISO());
+    if (ui.leave.year === null || ui.leave.year < FIRST_YEAR || ui.leave.year > activeYear()) ui.leave.year = activeYear();
     var tabs = '<div class="seg" role="tablist">' +
       '<button type="button" role="tab" data-act="leave-tab" data-arg="records" aria-selected="' + (ui.leave.tab === 'records') + '">Leave records</button>' +
       '<button type="button" role="tab" data-act="leave-tab" data-arg="balances" aria-selected="' + (ui.leave.tab === 'balances') + '">Used against limit</button></div>';
     return tabs + (ui.leave.tab === 'records' ? viewLeaveRecords() : viewBalances());
   }
   function yearOptions() {
-    var ys = {}; ys[leaveYearOf(todayISO())] = 1;
-    db.leaves.forEach(function (l) { ys[leaveYearOf(l.from)] = 1; });
+    var ys = {}; for (var y0 = FIRST_YEAR; y0 <= activeYear(); y0++) ys[y0] = 1;   // nothing before 2026-27
     return Object.keys(ys).map(Number).sort(function (a, b) { return b - a; }).map(function (y) {
       return '<option value="' + y + '"' + (y === ui.leave.year ? ' selected' : '') + '>' + yearLabel(y) + '</option>';
     }).join('');
@@ -763,8 +777,8 @@
     return '<label class="field">Employee<select name="emp" required>' + empOptions(l.emp, false, l.emp ? null : working()) + '</select></label>' +
       '<label class="field">Leave type<select name="type">' + S().leaveTypes.map(function (t) { return '<option value="' + esc(t.id) + '"' + (t.id === l.type ? ' selected' : '') + '>' + esc(t.name) + ' (' + esc(t.id) + ')' + (t.limit > 0 ? ' — ' + t.limit + ' a year' : '') + '</option>'; }).join('') + '</select></label>' +
       '<div class="grid3f">' +
-        '<label class="field">From<input name="from" type="date" value="' + esc(l.from) + '" required></label>' +
-        '<label class="field">To<input name="to" type="date" value="' + esc(l.to) + '" required></label>' +
+        '<label class="field">From<input name="from" type="date" value="' + esc(l.from) + '" min="' + activeFrom() + '" max="' + activeTo() + '" required></label>' +
+        '<label class="field">To<input name="to" type="date" value="' + esc(l.to) + '" min="' + activeFrom() + '" max="' + activeTo() + '" required></label>' +
         '<label class="field">Days<input name="days" type="number" min="0.5" step="0.5" value="' + esc(days) + '" required></label>' +
       '</div>' +
       '<p class="hint" id="days-hint">' + (S().skipSundays ? 'Days are counted without Sundays. ' : '') + 'Change it for a half day.</p>' +
@@ -779,6 +793,7 @@
     if (!v.emp) return 'Choose the employee.';
     if (!v.from || !v.to) return 'Enter both dates.';
     if (v.to < v.from) return 'The end date is before the start date.';
+    if (!inActive(v.from) || !inActive(v.to)) return outsideYearMsg();
     if (!(v.days > 0)) return 'Enter the number of days.';
     v.reason = isOnDuty(v.type) ? (d.reason || '').trim() : '';
     if (isOnDuty(v.type) && !v.reason) return 'Write the reason for on duty.';
@@ -807,6 +822,7 @@
     }).sort(function (a, b) { return byStaffId(empById(a.emp), empById(b.emp)); });
   }
   function viewNol() {
+    ui.nol.month = clampMonth(ui.nol.month);
     var t = todayISO(), list = nolList(), month = ui.nol.month, ml = monthLabel(month), due = S().nolDueDays;
     var writers = working().filter(function (e) { return e.nol; });
     var have = {}; db.nol.forEach(function (n) { if (n.month === month) have[n.emp] = 1; });
@@ -834,7 +850,7 @@
     }).join('');
     var bar = '<div class="card card--flat"><div class="weekbar"><span>Month</span>' +
       '<div class="datepick"><button type="button" class="iconbtn" data-act="nol-month" data-arg="-1" aria-label="Previous month">' + ICON.prev + '</button>' +
-      '<input type="month" data-f="nol.month" value="' + month + '" aria-label="Month"><button type="button" class="iconbtn" data-act="nol-month" data-arg="1" aria-label="Next month">' + ICON.next + '</button></div>' +
+      '<input type="month" data-f="nol.month" value="' + month + '" min="' + viewFrom().slice(0, 7) + '" max="' + activeTo().slice(0, 7) + '" aria-label="Month"><button type="button" class="iconbtn" data-act="nol-month" data-arg="1" aria-label="Next month">' + ICON.next + '</button></div>' +
       '<button type="button" class="btn btn--sm btn--primary" data-act="nol-month-add"' + (missing ? '' : ' disabled') + '>' + ICON.plus + '<span>' + (missing ? 'Add ' + ml + ' for ' + plural(missing, 'teacher') : ml + ' is added for everyone') + '</span></button>' +
       '<button type="button" class="btn btn--sm" data-act="nol-add">Add one</button></div></div>';
     return bar + '<div class="bar"><div class="filters">' + statusSel + '<select data-f="nol.emp" aria-label="Employee">' + empOptions(ui.nol.emp, true) + '</select></div>' +
@@ -871,7 +887,7 @@
   function remForm(r) {
     r = r || { date: todayISO(), emp: ui.rem.emp };
     return '<label class="field">Employee<select name="emp" required>' + empOptions(r.emp, false) + '</select></label>' +
-      '<label class="field">Date<input name="date" type="date" value="' + esc(r.date) + '" required></label>' +
+      '<label class="field">Date<input name="date" type="date" value="' + esc(r.date) + '" min="' + activeFrom() + '" max="' + activeTo() + '" required></label>' +
       '<label class="field">Remark<textarea name="text" rows="5" required>' + esc(r.text) + '</textarea></label>';
   }
 
@@ -1105,16 +1121,6 @@
     if (!d.school) d.school = b.school;
     d.employees.forEach(function (e) { if (EMP_TYPES.indexOf(e.type) < 0) e.type = 'Regular'; });   // before this field existed
     migrateNol(d);
-    if (!d.meta.leaveYearMoved) {            // once: leave dated before the current leave year is moved into it (the first day of the year)
-      var ys = d.settings.yearStart || 1, yearOf = function (x) { var y = +x.slice(0, 4), m = +x.slice(5, 7); return m >= ys ? y : y - 1; };
-      var cur = yearOf(todayISO()), start = cur + '-' + p2(ys) + '-01';
-      d.leaves.forEach(function (l) {
-        if (!l.from || !l.to || yearOf(l.from) >= cur) return;
-        var span = Math.max(0, diffDays(l.from, l.to));
-        l.movedFrom = l.from; l.from = start; l.to = addDays(start, span);
-      });
-      d.meta.leaveYearMoved = true;
-    }
     if (!d.meta.odType) {                    // On Duty joins the leave types once (Settings can rename or delete it)
       if (!d.settings.leaveTypes.some(function (t) { return t.id === 'OD' || /on\s*duty/i.test(t.name); })) d.settings.leaveTypes.push({ id: 'OD', name: 'On Duty', limit: 0 });
       d.meta.odType = true;
@@ -1204,14 +1210,15 @@
     },
 
     'att-tab': function (t) { ui.att.tab = t; render(); },
-    'att-day': function (n) { ui.att.date = n === '0' ? todayISO() : addDays(ui.att.date, +n); render(); },
+    'att-day': function (n) { ui.att.date = clampDate(n === '0' ? todayISO() : addDays(ui.att.date, +n)); render(); },
     'att-month': function (n) {
       var y = +ui.att.month.slice(0, 4), m = +ui.att.month.slice(5, 7) + (+n);
       if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
-      ui.att.month = y + '-' + p2(m); render();
+      ui.att.month = clampMonth(y + '-' + p2(m)); render();
     },
     mark: function (arg) {
       var p = arg.split(':'), d = ui.att.date, emp = p[0], code = p[1];
+      if (!inActive(d)) { toast(outsideYearMsg(), true); return; }
       // Choosing Present, Absent… replaces a one-day leave that was marked from this page.
       var al = attLeave(emp, d);
       var day = db.attendance[d] || {};
@@ -1230,12 +1237,15 @@
       else finish(null);
     },
     'att-detail': function (emp) {
-      var d = ui.att.date, code = (db.attendance[d] || {})[emp];
+      var d = ui.att.date;
+      if (!inActive(d)) { toast(outsideYearMsg(), true); return; }
+      var code = (db.attendance[d] || {})[emp];
       if (code === 'H' || code === 'OD') attDetailModal(emp, d, code, infoOf(d, emp), function (info) { setInfo(d, emp, info); commit(); });
     },
     'mark-leave': function (arg) {
       var p = arg.split(':'), empId = p[0], typeId = p.slice(1).join(':'), d = ui.att.date, e = empById(empId);
       if (!e) return;
+      if (!inActive(d)) { toast(outsideYearMsg(), true); return; }
       var ex = leaveFor(empId, d), L;
       if (ex) {
         if (ex.src !== 'att' || ex.from !== d || ex.to !== d) {
@@ -1259,7 +1269,9 @@
       if (probs.length) toast(e.name + ': ' + probs[0], true);
     },
     'mark-rest': function () {
-      var d = ui.att.date, day = db.attendance[d] || (db.attendance[d] = {}), n = 0;
+      var d = ui.att.date, n = 0;
+      if (!inActive(d)) { toast(outsideYearMsg(), true); return; }
+      var day = db.attendance[d] || (db.attendance[d] = {});
       working().forEach(function (e) { if (!day[e.id] && !leaveFor(e.id, d)) { day[e.id] = 'P'; n++; } });
       var onLeave = working().filter(function (e) { return !day[e.id]; }).length;
       commit(plural(n, 'employee') + ' marked Present' + (onLeave ? '. ' + onLeave + ' on leave left unmarked.' : '.'));
@@ -1278,10 +1290,11 @@
     'nol-month': function (n) {
       var y = +ui.nol.month.slice(0, 4), m = +ui.nol.month.slice(5, 7) + (+n);
       if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
-      ui.nol.month = y + '-' + p2(m); render();
+      ui.nol.month = clampMonth(y + '-' + p2(m)); render();
     },
     'nol-month-add': function () {
       var m = ui.nol.month, have = {}, n = 0;
+      if (!inActiveMonth(m)) { toast(outsideYearMsg(), true); return; }
       db.nol.forEach(function (x) { if (x.month === m) have[x.emp] = 1; });
       working().filter(function (e) { return e.nol && !have[e.id]; }).forEach(function (e) {
         db.nol.push({ id: uid(), emp: e.id, month: m, subs: ['', '', '', '', ''] }); n++;
@@ -1290,6 +1303,7 @@
     },
     'nol-add': function () {
       var m = ui.nol.month, have = {};
+      if (!inActiveMonth(m)) { toast(outsideYearMsg(), true); return; }
       db.nol.forEach(function (x) { if (x.month === m) have[x.emp] = 1; });
       var free = working().filter(function (e) { return !have[e.id]; });
       if (!free.length) { toast('Everyone already has ' + monthLabel(m) + '.', true); return; }
@@ -1317,6 +1331,7 @@
     'rem-add': function () {
       modal('Add remark', remForm(), function (d) {
         if (!d.emp) return 'Choose the employee.'; if (!(d.text || '').trim()) return 'Write the remark.';
+        if (!inActive(d.date || todayISO())) return outsideYearMsg();
         db.remarks.push({ id: uid(), emp: d.emp, date: d.date || todayISO(), text: d.text.trim() }); closeModal(); commit('Remark saved');
       });
     },
@@ -1324,6 +1339,7 @@
       var r = db.remarks.find(function (x) { return x.id === id; });
       modal('Edit remark', remForm(r), function (d) {
         if (!d.emp) return 'Choose the employee.'; if (!(d.text || '').trim()) return 'Write the remark.';
+        if (!inActive(d.date || r.date) && (d.date || r.date) !== r.date) return outsideYearMsg();
         r.emp = d.emp; r.date = d.date || r.date; r.text = d.text.trim(); closeModal(); commit('Remark saved');
       });
     },
@@ -1491,9 +1507,11 @@
     if (path === 'q') ui.q = value;
     else {
       var p = path.split('.');
-      if (path === 'leave.year') value = Number(value);
-      if (path === 'nol.month') value = /^\d{4}-\d{2}$/.test(value) ? value : todayISO().slice(0, 7);
+      if (path === 'leave.year') value = Math.min(activeYear(), Math.max(FIRST_YEAR, Number(value) || activeYear()));
+      if (path === 'nol.month') value = clampMonth(/^\d{4}-\d{2}$/.test(value) ? value : todayISO().slice(0, 7));
       if ((path === 'att.date' || path === 'att.month') && !value) return;
+      if (path === 'att.date') value = clampDate(value);
+      if (path === 'att.month') value = clampMonth(value);
       ui[p[0]][p[1]] = value;
     }
     render();

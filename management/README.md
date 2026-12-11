@@ -25,6 +25,11 @@ and the library does not link to it.
   Type a different due date above any column to change it for that month: it applies to every teacher, and everyone
   ticked in that column moves to it. **Clear all** under each column empties that column for everyone listed (it asks first).
   Unticked boxes show pending or overdue.
+- **Academic year**: only the current academic year is active (2026–27 now: 1 June 2026 to 31 May 2027; the start month
+  is set in Settings). Nothing before 2026–27 appears in any year, month or date choice, and no leave, attendance mark,
+  Notes of Lesson month or remark can be created or dated outside the active year. Older records stay in the saved
+  data, backups and Excel files; they are just not shown. When the next academic year begins, it becomes the active one
+  automatically and 2026–27 stays available to view.
 - **Remarks**: private management notes about an employee.
 - **Dashboard**: today's attendance, who is on leave, upcoming leave (30 days), overdue lesson notes, anyone over a leave limit.
 - **Excel** (.xlsx) download on every list.
