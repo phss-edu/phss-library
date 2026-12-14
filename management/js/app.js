@@ -137,7 +137,8 @@
   function clampMonth(ym) { return clampDate(ym + '-01').slice(0, 7); }
   function outsideYearMsg() { return 'Only the ' + yearLabel(activeYear()) + ' academic year can be used (' + fmt(activeFrom()) + ' to ' + fmt(activeTo()) + ').'; }
   function yearStartISO(y) { return y + '-' + p2(S().yearStart) + '-01'; }
-  function yearLabel(y) { return S().yearStart === 1 ? String(y) : y + '–' + String(y + 1).slice(2); }
+  // The academic year runs January to December and is shown as 2026–27.
+  function yearLabel(y) { return y + '–' + String(y + 1).slice(2); }
   function countDays(from, to) {
     if (!from || !to || to < from) return 0;
     var n = 0, d = from, guard = 0;
@@ -921,7 +922,7 @@
     var leave = card('Leave types and limits', '<button type="button" class="btn btn--sm" data-act="lt-add">' + ICON.plus + '<span>Add type</span></button>',
       '<div class="table-wrap"><table><thead><tr><th>Code</th><th>Name</th><th>Days a year <span class="muted small">0 = no limit</span></th><th></th></tr></thead><tbody>' + types + '</tbody></table></div>' +
       '<div class="grid2f">' +
-        '<label class="field">Leave year starts in<select data-set="yearStart">' + MONTHS.map(function (m, i) { return '<option value="' + (i + 1) + '"' + (S().yearStart === i + 1 ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select></label>' +
+        '<div class="field">Academic and leave year<div class="muted">' + yearLabel(activeYear()) + ': ' + fmt(activeFrom()) + ' to ' + fmt(activeTo()) + '</div></div>' +
         '<div class="field">Notes of Lesson are due on these days of the month <span class="muted small">(the 5th is optional: leave it empty for no due date; you can change the dates for any month on that page)</span><div class="dueday-row">' + [0, 1, 2, 3, 4].map(function (i) { return '<input class="cell" type="number" min="' + (i === 4 ? 0 : 1) + '" max="31" step="1" data-nold="' + i + '" value="' + (S().nolDueDays[i] || (i === 4 ? '' : 1)) + '"' + (i === 4 ? ' placeholder="none"' : '') + ' aria-label="Due day ' + (i + 1) + (i === 4 ? ' (optional, leave empty for none)' : '') + '">'; }).join('') + '</div></div>' +
       '</div>' +
       '<label class="check"><input type="checkbox" data-set="skipSundays"' + (S().skipSundays ? ' checked' : '') + '> Don\'t count Sundays in leave days</label>');
@@ -1121,6 +1122,15 @@
     if (!d.school) d.school = b.school;
     d.employees.forEach(function (e) { if (EMP_TYPES.indexOf(e.type) < 0) e.type = 'Regular'; });   // before this field existed
     migrateNol(d);
+    d.settings.yearStart = 1;                // the academic year is January to December
+    if (!d.meta.movedRestored) {             // give back the dates the earlier one-time move had changed
+      d.leaves.forEach(function (l) {
+        if (!l.movedFrom || !l.from || !l.to) return;
+        var span = Math.max(0, diffDays(l.from, l.to));
+        l.from = l.movedFrom; l.to = addDays(l.from, span); delete l.movedFrom;
+      });
+      d.meta.movedRestored = true;
+    }
     if (!d.meta.odType) {                    // On Duty joins the leave types once (Settings can rename or delete it)
       if (!d.settings.leaveTypes.some(function (t) { return t.id === 'OD' || /on\s*duty/i.test(t.name); })) d.settings.leaveTypes.push({ id: 'OD', name: 'On Duty', limit: 0 });
       d.meta.odType = true;
