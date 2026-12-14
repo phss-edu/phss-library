@@ -1406,9 +1406,13 @@
       wide: true,
       onOpen: function (form) {
         var touched = l && l.days !== countDays(l.from, l.to);
+        var toTouched = !!l && l.to !== l.from;       // a multi-day leave being edited keeps its own end date
         form.addEventListener('input', function (ev) {
           var n = ev.target.name;
           if (n === 'days') touched = true;
+          if (n === 'to') toTouched = true;
+          // Choosing the From date fills the To date with the same day, month and year (change To afterwards for several days).
+          if (n === 'from' && form.from.value && (!toTouched || form.to.value < form.from.value)) { form.to.value = form.from.value; toTouched = false; }
           if ((n === 'from' || n === 'to') && !touched) {
             if (n === 'from' && form.to.value < form.from.value) form.to.value = form.from.value;
             form.days.value = countDays(form.from.value, form.to.value) || '';
