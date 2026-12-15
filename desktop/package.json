@@ -1,0 +1,8 @@
+{
+  "name": "phss-desktop",
+  "productName": "PHSS",
+  "version": "1.0.0",
+  "description": "Pallapatti Higher Secondary School: Library and Staff Records",
+  "main": "main.js",
+  "author": "ACS DEVELOPMENT"
+}

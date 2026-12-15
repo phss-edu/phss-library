@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>PHSS</title>
+<style>
+ body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #13213F; color: #F7F3EA; font-family: 'Segoe UI', Arial, sans-serif; }
+ .card { max-width: 460px; margin: 20px; padding: 32px; text-align: center; background: #FFFDF8; color: #1A1F2B; border-radius: 18px; box-shadow: 0 14px 40px rgba(0,0,0,.35); }
+ h1 { margin: 0 0 8px; font-family: Georgia, serif; font-size: 24px; color: #13213F; }
+ p { color: #5A6070; line-height: 1.5; }
+ button { margin-top: 10px; padding: 12px 28px; border: 0; border-radius: 999px; background: #1E3A6E; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; }
+</style></head><body><div class="card">
+<h1>No internet connection</h1>
+<p>PHSS needs the internet to open the Library and Staff Records. Check the connection, then try again.</p>
+<button id="retry">Try again</button></div>
+<script>
+ var q = new URLSearchParams(location.search).get('retry') || 'https://phss-school.in/app/';
+ document.getElementById('retry').onclick = function () { location.href = q; };
+</script></body></html>
